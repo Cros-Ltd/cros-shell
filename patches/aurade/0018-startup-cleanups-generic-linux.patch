@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ash/app_restore/full_restore_service_factory.cc b/chrome/browser/ash/app_restore/full_restore_service_factory.cc
-index 4fe0edda5ac1..dae57f9d85bb 100644
+index a23c2bbcd1..70ce2c44b2 100644
 --- a/chrome/browser/ash/app_restore/full_restore_service_factory.cc
 +++ b/chrome/browser/ash/app_restore/full_restore_service_factory.cc
 @@ -5,6 +5,7 @@
@@ -10,10 +10,10 @@ index 4fe0edda5ac1..dae57f9d85bb 100644
  #include "base/trace_event/trace_event.h"
  #include "chrome/browser/app_mode/app_mode_utils.h"
  #include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
-@@ -21,6 +22,14 @@ namespace ash::full_restore {
+@@ -23,6 +24,14 @@ namespace ash::full_restore {
  // static
- bool FullRestoreServiceFactory::IsFullRestoreAvailableForProfile(
-     const Profile* profile) {
+ bool FullRestoreServiceFactory::IsFullRestoreAvailableForUser(
+     const user_manager::User& user) {
 +  // Cros compatibility: ChromeOS full/informed restore assumes the full
 +  // ChromeOS session stack and currently trips raw_ptr lifetime checks during
 +  // generic Linux startup. Skip it until Cros has a native session restore
@@ -26,7 +26,7 @@ index 4fe0edda5ac1..dae57f9d85bb 100644
      return false;
    }
 diff --git a/chrome/browser/ash/platform_keys/key_permissions/key_permissions_manager_impl.cc b/chrome/browser/ash/platform_keys/key_permissions/key_permissions_manager_impl.cc
-index 4c6f30a493c7..28b3ea3605b5 100644
+index afc0da73bc..82dd04ba09 100644
 --- a/chrome/browser/ash/platform_keys/key_permissions/key_permissions_manager_impl.cc
 +++ b/chrome/browser/ash/platform_keys/key_permissions/key_permissions_manager_impl.cc
 @@ -12,6 +12,7 @@
@@ -37,7 +37,7 @@ index 4c6f30a493c7..28b3ea3605b5 100644
  #include "ash/constants/ash_pref_names.h"
  #include "base/containers/queue.h"
  #include "base/functional/bind.h"
-@@ -77,6 +78,14 @@ chaps::KeyPermissions CreateKeyPermissions(bool corporate_usage_allowed,
+@@ -76,6 +77,14 @@ chaps::KeyPermissions CreateKeyPermissions(bool corporate_usage_allowed,
    return key_permissions;
  }
  
@@ -52,7 +52,7 @@ index 4c6f30a493c7..28b3ea3605b5 100644
  void OnArcKeyPermissionsInChapsUpdated(size_t keys_updated,
                                         Status update_status) {
    if (update_status == Status::kSuccess) {
-@@ -447,6 +456,10 @@ void KeyPermissionsManagerImpl::UpdateArcKeyPermissionsInChaps() {
+@@ -446,6 +455,10 @@ void KeyPermissionsManagerImpl::UpdateArcKeyPermissionsInChaps() {
      // This function will always be called after the one-time migration is done.
      return;
    }
@@ -63,7 +63,7 @@ index 4c6f30a493c7..28b3ea3605b5 100644
  
    key_permissions_in_chaps_updater_ =
        std::make_unique<KeyPermissionsInChapsUpdater>(
-@@ -461,6 +474,11 @@ void KeyPermissionsManagerImpl::StartOneTimeMigration() {
+@@ -460,6 +473,11 @@ void KeyPermissionsManagerImpl::StartOneTimeMigration() {
    if (!g_one_time_migration_enabled_for_testing) {
      return;
    }
@@ -76,7 +76,7 @@ index 4c6f30a493c7..28b3ea3605b5 100644
    VLOG(0) << "One-time key permissions migration started for token: "
            << static_cast<int>(token_id_) << ".";
 diff --git a/chrome/browser/ash/system_web_apps/apps/media_app/chrome_media_app_ui_delegate.cc b/chrome/browser/ash/system_web_apps/apps/media_app/chrome_media_app_ui_delegate.cc
-index 8b1612612174..2a24577aec59 100644
+index 8b16126121..2a24577aec 100644
 --- a/chrome/browser/ash/system_web_apps/apps/media_app/chrome_media_app_ui_delegate.cc
 +++ b/chrome/browser/ash/system_web_apps/apps/media_app/chrome_media_app_ui_delegate.cc
 @@ -122,6 +122,7 @@ void ChromeMediaAppUIDelegate::IsFileArcWritableImpl(
@@ -88,10 +88,10 @@ index 8b1612612174..2a24577aec59 100644
        return;
      case VolumeType::NUM_VOLUME_TYPE:
 diff --git a/chrome/browser/ash/system_web_apps/system_web_app_manager.cc b/chrome/browser/ash/system_web_apps/system_web_app_manager.cc
-index c0f35a08a381..bfdbd9e1e88b 100644
+index 32abbf49c2..aded23c1f3 100644
 --- a/chrome/browser/ash/system_web_apps/system_web_app_manager.cc
 +++ b/chrome/browser/ash/system_web_apps/system_web_app_manager.cc
-@@ -26,6 +26,7 @@
+@@ -27,6 +27,7 @@
  #include "base/dcheck_is_on.h"
  #include "base/debug/crash_logging.h"
  #include "base/debug/dump_without_crashing.h"
@@ -99,7 +99,7 @@ index c0f35a08a381..bfdbd9e1e88b 100644
  #include "base/feature_list.h"
  #include "base/functional/bind.h"
  #include "base/location.h"
-@@ -34,6 +35,8 @@
+@@ -35,6 +36,8 @@
  #include "base/metrics/histogram_functions.h"
  #include "base/one_shot_event.h"
  #include "base/run_loop.h"
@@ -108,7 +108,7 @@ index c0f35a08a381..bfdbd9e1e88b 100644
  #include "base/task/single_thread_task_runner.h"
  #include "base/time/time.h"
  #include "base/trace_event/trace_event.h"
-@@ -68,6 +71,7 @@
+@@ -69,6 +72,7 @@
  #include "chrome/browser/ash/system_web_apps/system_web_app_background_task.h"
  #include "chrome/browser/ash/system_web_apps/system_web_app_icon_checker.h"
  #include "chrome/browser/ash/system_web_apps/system_web_app_manager_factory.h"
@@ -116,7 +116,7 @@ index c0f35a08a381..bfdbd9e1e88b 100644
  #include "chrome/browser/profiles/profile.h"
  #include "chrome/browser/profiles/profiles_state.h"
  #include "chrome/browser/web_applications/external_install_options.h"
-@@ -102,6 +106,52 @@ namespace ash {
+@@ -103,6 +107,52 @@ namespace ash {
  
  namespace {
  
@@ -169,7 +169,7 @@ index c0f35a08a381..bfdbd9e1e88b 100644
  SystemWebAppDelegateMap CreateSystemWebApps(Profile* profile) {
    std::vector<std::unique_ptr<SystemWebAppDelegate>> info_vec;
    info_vec.push_back(std::make_unique<CameraSystemAppDelegate>(profile));
-@@ -149,7 +199,9 @@ SystemWebAppDelegateMap CreateSystemWebApps(Profile* profile) {
+@@ -150,7 +200,9 @@ SystemWebAppDelegateMap CreateSystemWebApps(Profile* profile) {
    }
  
  #if !defined(OFFICIAL_BUILD)
@@ -180,7 +180,7 @@ index c0f35a08a381..bfdbd9e1e88b 100644
  #endif  // !defined(OFFICIAL_BUILD)
  
    SystemWebAppDelegateMap delegate_map;
-@@ -375,6 +427,15 @@ void SystemWebAppManager::Start() {
+@@ -376,6 +428,15 @@ void SystemWebAppManager::Start() {
    if (should_force_install_apps) {
      UpdateLastAttemptedInfo();
    }
@@ -196,7 +196,7 @@ index c0f35a08a381..bfdbd9e1e88b 100644
  
    const auto& disabled_system_apps =
        provider_->policy_manager().GetDisabledSystemWebApps();
-@@ -385,7 +446,8 @@ void SystemWebAppManager::Start() {
+@@ -386,7 +447,8 @@ void SystemWebAppManager::Start() {
          app.first, *app.second, should_force_install_apps, is_disabled));
    }
  
@@ -206,7 +206,7 @@ index c0f35a08a381..bfdbd9e1e88b 100644
    if (exceeded_retries) {
      LOG(ERROR)
          << "Exceeded SWA install retry attempts.  Skipping installation, will "
-@@ -393,6 +455,15 @@ void SystemWebAppManager::Start() {
+@@ -394,6 +456,15 @@ void SystemWebAppManager::Start() {
      SCOPED_CRASH_KEY_BOOL("SystemWebAppManager", "broken_icons",
                            PreviousSessionHadBrokenIcons());
      base::debug::DumpWithoutCrashing();
@@ -223,7 +223,7 @@ index c0f35a08a381..bfdbd9e1e88b 100644
    }
  
 diff --git a/chrome/browser/ash/system_web_apps/system_web_app_manager_factory.cc b/chrome/browser/ash/system_web_apps/system_web_app_manager_factory.cc
-index bbe2492aa357..49acaf78caf0 100644
+index bbe2492aa3..10ef671bd3 100644
 --- a/chrome/browser/ash/system_web_apps/system_web_app_manager_factory.cc
 +++ b/chrome/browser/ash/system_web_apps/system_web_app_manager_factory.cc
 @@ -5,6 +5,7 @@
@@ -260,10 +260,10 @@ index bbe2492aa357..49acaf78caf0 100644
  
  void SystemWebAppManagerFactory::RegisterProfilePrefs(
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
-index 10eecc453e46..753f2d37e3a7 100644
+index 67fef1e625..749b283210 100644
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -48,6 +48,7 @@
+@@ -50,6 +50,7 @@
  #include "base/strings/string_util.h"
  #include "base/strings/stringprintf.h"
  #include "base/supports_user_data.h"
@@ -271,7 +271,7 @@ index 10eecc453e46..753f2d37e3a7 100644
  #include "base/task/sequenced_task_runner.h"
  #include "base/types/expected.h"
  #include "base/types/expected_macros.h"
-@@ -4700,6 +4701,12 @@ content::TtsPlatform* ChromeContentBrowserClient::GetTtsPlatform() {
+@@ -4699,6 +4700,12 @@ content::TtsPlatform* ChromeContentBrowserClient::GetTtsPlatform() {
        TtsExtensionEngine::GetInstance());
  #endif
  #if BUILDFLAG(IS_CHROMEOS)
@@ -285,10 +285,10 @@ index 10eecc453e46..753f2d37e3a7 100644
  #else
    return nullptr;
 diff --git a/chrome/browser/extensions/component_loader.cc b/chrome/browser/extensions/component_loader.cc
-index 6a70d9699971..833e4b617bb4 100644
+index e88059b861..683080eb5d 100644
 --- a/chrome/browser/extensions/component_loader.cc
 +++ b/chrome/browser/extensions/component_loader.cc
-@@ -577,6 +577,16 @@ void ComponentLoader::AddNewTabPageExtension() {
+@@ -587,6 +587,16 @@ void ComponentLoader::AddNewTabPageExtension() {
  }
  
  void ComponentLoader::AddGlicExtension() {
@@ -305,7 +305,7 @@ index 6a70d9699971..833e4b617bb4 100644
    if (IsApiGlicPrivateEnabled()) {
      Add(IDR_GLIC_EXTENSION_MANIFEST,
          base::FilePath(FILE_PATH_LITERAL("glic_extension")));
-@@ -584,6 +594,16 @@ void ComponentLoader::AddGlicExtension() {
+@@ -594,6 +604,16 @@ void ComponentLoader::AddGlicExtension() {
  }
  
  void ComponentLoader::AddContextualTasksExtension() {
@@ -320,9 +320,9 @@ index 6a70d9699971..833e4b617bb4 100644
 +  }
 +#endif
    if (base::FeatureList::IsEnabled(
-           extensions_features::kApiContextualTasksPrivate)) {
-     Add(IDR_CONTEXTUAL_TASKS_EXTENSION_MANIFEST_JSON,
-@@ -653,6 +673,17 @@ void ComponentLoader::AddGuestModeTestExtension(const base::FilePath& path) {
+           extensions_features::kApiContextualTasksPrivate) ||
+       base::FeatureList::IsEnabled(
+@@ -665,6 +685,17 @@ void ComponentLoader::AddGuestModeTestExtension(const base::FilePath& path) {
  }
  
  void ComponentLoader::AddKeyboardApp() {
@@ -340,7 +340,7 @@ index 6a70d9699971..833e4b617bb4 100644
    Add(IDR_KEYBOARD_MANIFEST, base::FilePath(FILE_PATH_LITERAL("keyboard")));
  }
  
-@@ -774,14 +805,23 @@ void ComponentLoader::AddDefaultComponentExtensionsWithBackgroundPages(
+@@ -786,14 +817,23 @@ void ComponentLoader::AddDefaultComponentExtensionsWithBackgroundPages(
  
    if (!skip_session_components) {
  #if BUILDFLAG(IS_CHROMEOS)
@@ -370,7 +370,7 @@ index 6a70d9699971..833e4b617bb4 100644
  #endif  // BUILDFLAG(IS_CHROMEOS)
  
  #if BUILDFLAG(IS_CHROMEOS)
-@@ -800,8 +840,16 @@ void ComponentLoader::AddDefaultComponentExtensionsWithBackgroundPages(
+@@ -811,8 +851,16 @@ void ComponentLoader::AddDefaultComponentExtensionsWithBackgroundPages(
      }
  #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
  
@@ -389,7 +389,7 @@ index 6a70d9699971..833e4b617bb4 100644
  #endif  // BUILDFLAG(IS_CHROMEOS)
    }
  
-@@ -928,14 +976,24 @@ void ComponentLoader::AddComponentFromDir(const base::FilePath& root_directory,
+@@ -939,14 +987,24 @@ void ComponentLoader::AddComponentFromDir(const base::FilePath& root_directory,
  }
  
  void ComponentLoader::AddChromeOsSpeechSynthesisExtensions() {
@@ -418,7 +418,7 @@ index 6a70d9699971..833e4b617bb4 100644
              &ComponentLoader::FinishLoadSpeechSynthesisExtension,
              weak_factory_.GetWeakPtr(),
 diff --git a/chromeos/ash/services/multidevice_setup/host_status_provider_impl.cc b/chromeos/ash/services/multidevice_setup/host_status_provider_impl.cc
-index e285d527d61f..8bdf864f5905 100644
+index e285d527d6..7fafe4c60a 100644
 --- a/chromeos/ash/services/multidevice_setup/host_status_provider_impl.cc
 +++ b/chromeos/ash/services/multidevice_setup/host_status_provider_impl.cc
 @@ -6,6 +6,7 @@
@@ -468,7 +468,7 @@ index e285d527d61f..8bdf864f5905 100644
      return HostStatusWithDevice(
          mojom::HostStatus::kHostVerified,
 diff --git a/chromeos/ash/services/multidevice_setup/public/cpp/multidevice_setup_client_impl.cc b/chromeos/ash/services/multidevice_setup/public/cpp/multidevice_setup_client_impl.cc
-index 3c7b2b34db39..68d10747a780 100644
+index 3c7b2b34db..73c7df34a3 100644
 --- a/chromeos/ash/services/multidevice_setup/public/cpp/multidevice_setup_client_impl.cc
 +++ b/chromeos/ash/services/multidevice_setup/public/cpp/multidevice_setup_client_impl.cc
 @@ -5,8 +5,11 @@
@@ -670,7 +670,7 @@ index 3c7b2b34db39..68d10747a780 100644
    PA_LOG(INFO) << "Feature states have changed. New feature map: "
                 << FeatureStatesMapToString(feature_states_map);
 diff --git a/chromeos/ash/services/multidevice_setup/public/cpp/multidevice_setup_client_impl.h b/chromeos/ash/services/multidevice_setup/public/cpp/multidevice_setup_client_impl.h
-index a0fad3c05abc..0cc24b020c58 100644
+index a0fad3c05a..0cc24b020c 100644
 --- a/chromeos/ash/services/multidevice_setup/public/cpp/multidevice_setup_client_impl.h
 +++ b/chromeos/ash/services/multidevice_setup/public/cpp/multidevice_setup_client_impl.h
 @@ -94,6 +94,7 @@ class MultiDeviceSetupClientImpl : public MultiDeviceSetupClient,
@@ -692,18 +692,18 @@ index a0fad3c05abc..0cc24b020c58 100644
    // We want to delay the initial logging of the feature states map to better
    // understand the frequency of when the client is not ready, and we are stuck
 diff --git a/components/exo/wayland/server.cc b/components/exo/wayland/server.cc
-index c0f85f4f0ad0..ab522cee7ace 100644
+index d99e949af1..b2655ae405 100644
 --- a/components/exo/wayland/server.cc
 +++ b/components/exo/wayland/server.cc
-@@ -32,6 +32,7 @@
- #include <xdg-shell-server-protocol.h>
+@@ -38,6 +38,7 @@
+ #include <xdg-toplevel-icon-v1-server-protocol.h>
  
  #include <array>
 +#include <cerrno>
+ #include <map>
  #include <memory>
- #include <string>
- #include <utility>
-@@ -186,8 +187,19 @@ bool Server::Open() {
+ #include <set>
+@@ -852,8 +853,19 @@ bool Server::Open() {
    if (wayland_group_res) {
      if (HANDLE_EINTR(chown(socket_path.MaybeAsASCII().c_str(), -1,
                             wayland_group.gr_gid)) < 0) {
@@ -726,7 +726,7 @@ index c0f85f4f0ad0..ab522cee7ace 100644
    } else {
      LOG(WARNING) << "Group '" << kWaylandSocketGroup << "' not found";
 diff --git a/device/bluetooth/floss/floss_dbus_manager.cc b/device/bluetooth/floss/floss_dbus_manager.cc
-index 3f747c6b760f..467252812e40 100644
+index ad625d9283..3dc3f108b6 100644
 --- a/device/bluetooth/floss/floss_dbus_manager.cc
 +++ b/device/bluetooth/floss/floss_dbus_manager.cc
 @@ -6,9 +6,12 @@

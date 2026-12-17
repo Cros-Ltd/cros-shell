@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ui/webui/ash/settings/pages/people/account_manager_ui_handler.cc b/chrome/browser/ui/webui/ash/settings/pages/people/account_manager_ui_handler.cc
-index 3703443b8b7b..c09851ffd64f 100644
+index 3703443b8b..0fe24d39e5 100644
 --- a/chrome/browser/ui/webui/ash/settings/pages/people/account_manager_ui_handler.cc
 +++ b/chrome/browser/ui/webui/ash/settings/pages/people/account_manager_ui_handler.cc
 @@ -16,6 +16,7 @@
@@ -58,7 +58,7 @@ index 3703443b8b7b..c09851ffd64f 100644
  }
  
 diff --git a/chrome/browser/web_applications/preinstalled_web_apps/preinstalled_web_apps.cc b/chrome/browser/web_applications/preinstalled_web_apps/preinstalled_web_apps.cc
-index 5b9d014067a8..991e3533fa50 100644
+index 99ae341488..0437c4f25c 100644
 --- a/chrome/browser/web_applications/preinstalled_web_apps/preinstalled_web_apps.cc
 +++ b/chrome/browser/web_applications/preinstalled_web_apps/preinstalled_web_apps.cc
 @@ -11,12 +11,19 @@
@@ -89,7 +89,7 @@ index 5b9d014067a8..991e3533fa50 100644
  
  #if BUILDFLAG(IS_CHROMEOS)
  #include "ash/constants/ash_extension_constants.h"
-@@ -42,8 +50,6 @@
+@@ -41,8 +49,6 @@
  #include "google_apis/gaia/gaia_auth_util.h"
  #endif  // BUILDFLAG(IS_CHROMEOS)
  
@@ -98,23 +98,7 @@ index 5b9d014067a8..991e3533fa50 100644
  namespace web_app {
  namespace {
  
-@@ -65,13 +71,13 @@ BASE_FEATURE_PARAM(bool,
- #if BUILDFLAG(IS_CHROMEOS)
- bool IsGoogleInternalAccount() {
-   Profile* profile = ProfileManager::GetActiveUserProfile();
--  if (!profile)
-+  if (!profile) {
-     return false;
-+  }
-   return gaia::IsGoogleInternalAccountEmail(profile->GetProfileUserName());
- }
- #endif  // BUILDFLAG(IS_CHROMEOS)
- 
--
- std::vector<ExternalInstallOptions> GetChromeBrandedApps(
-     Profile& profile,
-     const std::optional<DeviceInfo>& device_info) {
-@@ -116,6 +122,108 @@ std::vector<ExternalInstallOptions> GetChromeBrandedApps(
+@@ -105,6 +111,108 @@ std::vector<ExternalInstallOptions> GetChromeBrandedApps(
  }
  #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
  
@@ -223,7 +207,7 @@ index 5b9d014067a8..991e3533fa50 100644
  }  // namespace
  
  DeviceInfo::DeviceInfo() = default;
-@@ -150,11 +258,13 @@ bool PreinstalledWebAppsDisabled() {
+@@ -139,11 +247,13 @@ bool PreinstalledWebAppsDisabled() {
  std::vector<ExternalInstallOptions> GetPreinstalledWebApps(
      Profile& profile,
      const std::optional<DeviceInfo>& device_info) {
@@ -239,7 +223,7 @@ index 5b9d014067a8..991e3533fa50 100644
  
  #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
  #if BUILDFLAG(IS_CHROMEOS)
-@@ -169,6 +279,11 @@ std::vector<ExternalInstallOptions> GetPreinstalledWebApps(
+@@ -158,6 +268,11 @@ std::vector<ExternalInstallOptions> GetPreinstalledWebApps(
  
    return GetChromeBrandedApps(profile, device_info);
  #else
@@ -251,7 +235,7 @@ index 5b9d014067a8..991e3533fa50 100644
    return {};
  #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
  }
-@@ -193,13 +308,15 @@ std::vector<PreinstalledWebAppMigration> GetPreinstalledWebAppMigrations(
+@@ -184,13 +299,15 @@ std::vector<PreinstalledWebAppMigration> GetPreinstalledWebAppMigrations(
    std::vector<PreinstalledWebAppMigration> migrations;
    for (const ExternalInstallOptions& options :
         GetPreinstalledWebApps(profile)) {
@@ -270,7 +254,7 @@ index 5b9d014067a8..991e3533fa50 100644
      if (options.gate_on_feature &&
          !IsPreinstalledAppInstallFeatureEnabled(*options.gate_on_feature)) {
 diff --git a/components/signin/core/browser/signin_header_helper.cc b/components/signin/core/browser/signin_header_helper.cc
-index 6fa056eb7e79..54c90bbc0392 100644
+index d05b2d3bf3..36db76af4b 100644
 --- a/components/signin/core/browser/signin_header_helper.cc
 +++ b/components/signin/core/browser/signin_header_helper.cc
 @@ -14,6 +14,7 @@
@@ -280,8 +264,8 @@ index 6fa056eb7e79..54c90bbc0392 100644
 +#include "base/system/sys_info.h"
  #include "components/google/core/common/google_util.h"
  #include "components/signin/core/browser/chrome_connected_header_helper.h"
- #include "components/signin/core/browser/dice_response_params.h"
-@@ -88,6 +89,15 @@ std::string BuildMirrorRequestCookieIfPossible(
+ #include "components/signin/core/browser/cookie_settings_util.h"
+@@ -89,6 +90,15 @@ std::string BuildMirrorRequestCookieIfPossible(
      AccountConsistencyMethod account_consistency,
      const content_settings::CookieSettings* cookie_settings,
      int profile_mode_mask) {
@@ -297,7 +281,7 @@ index 6fa056eb7e79..54c90bbc0392 100644
    return ChromeConnectedHeaderHelper::BuildRequestCookieIfPossible(
        url, gaia_id, account_consistency, cookie_settings, profile_mode_mask);
  }
-@@ -160,6 +170,18 @@ void AppendOrRemoveMirrorRequestHeader(
+@@ -161,6 +171,18 @@ void AppendOrRemoveMirrorRequestHeader(
    ChromeConnectedHeaderHelper chrome_connected_helper(account_consistency);
    std::string chrome_connected_header_value;
  
