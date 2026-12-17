@@ -256,6 +256,10 @@ Cros — mesmos roles `--cros-sys-*`, valores da tabela do tema Cros
 secondary ciano, tertiary verde); mesma estrutura/seletor do original.
 Pré-requisito de `aurade/0054` (posição em SERIES: logo antes de 0054;
 hunks css de 0054/0056/0057/0060/0073/0076 ancoram nele).
+Feito no lote R3 (overlaps c/ neolacros, só o que NEO não tem):
+`aurade/0112` = fallback `PrimaryProfile()` (lookup→shelf profile)
+sob o matching `xdg:` do NEO 0007 (160: SessionManager +
+BrowserContextHelper); o item de shelf em si é do NEO.
 Falta escrever (originais AuraDE entre parênteses):
 - `cros/0024` (AUR 0024): power via logind D-Bus (hoje chama systemctl).
 - `cros/0033` (AUR 0033): `org.cros.HostBridge.Packages` → NotSupported (stub MVP).

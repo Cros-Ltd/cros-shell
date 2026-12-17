@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.cc b/chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.cc
-index c4bb3e8675a1..041560d10dcc 100644
+index 3329d8936b..086c1671dd 100644
 --- a/chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.cc
 +++ b/chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.cc
 @@ -4,6 +4,8 @@
@@ -11,8 +11,8 @@ index c4bb3e8675a1..041560d10dcc 100644
  #include "ash/multi_user/multi_user_window_manager.h"
  #include "ash/public/cpp/shelf_model.h"
  #include "ash/public/cpp/window_properties.h"
-@@ -11,6 +13,8 @@
- #include "ash/wm/window_state.h"
+@@ -12,6 +14,8 @@
+ #include "base/check.h"
  #include "base/check_deref.h"
  #include "base/containers/flat_tree.h"
 +#include "base/logging.h"
@@ -20,34 +20,47 @@ index c4bb3e8675a1..041560d10dcc 100644
  #include "base/time/time.h"
  #include "chrome/browser/apps/app_service/app_service_proxy.h"
  #include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
-@@ -104,8 +108,7 @@ void AppServiceAppWindowCrostiniTracker::OnWindowVisibilityChanged(
-   const AccountId& primary_account_id =
-       user_manager::UserManager::Get()->GetPrimaryUser()->GetAccountId();
- 
--  Profile* primary_account_profile =
--      ash::ProfileHelper::Get()->GetProfileByAccountId(primary_account_id);
-+  Profile* primary_account_profile = PrimaryProfile();
- 
-   // Windows without an application id set will get filtered out here.
-   const std::string& crostini_shelf_app_id = guest_os::GetGuestOsShelfAppId(
-@@ -230,9 +233,7 @@ std::string AppServiceAppWindowCrostiniTracker::GetShelfAppId(
+@@ -104,14 +108,7 @@ void AppServiceAppWindowCrostiniTracker::OnWindowVisibilityChanged(
    // Currently Crostini can only be used from the primary profile. In the
    // future, this may be replaced by some way of matching the container that
    // runs this app with the user that owns it.
--  Profile* primary_account_profile =
--      ash::ProfileHelper::Get()->GetProfileByAccountId(
--          user_manager::UserManager::Get()->GetPrimaryUser()->GetAccountId());
+-  const session_manager::Session* primary_session =
+-      session_manager::SessionManager::Get()->GetPrimarySession();
+-  CHECK(primary_session);
+-  const AccountId& primary_account_id = primary_session->account_id();
+-
+-  Profile* primary_account_profile = Profile::FromBrowserContext(
+-      ash::BrowserContextHelper::Get()->GetBrowserContextByAccountId(
+-          primary_account_id));
++  Profile* primary_account_profile = PrimaryProfile();
+ 
+   // Lazily start the XdgDesktopAppPublisher so published "xdg:<desktop_id>"
+   // apps can be mounted as shelf apps.
+@@ -261,12 +258,7 @@ std::string AppServiceAppWindowCrostiniTracker::GetShelfAppId(
+   // Currently Crostini can only be used from the primary profile. In the
+   // future, this may be replaced by some way of matching the container that
+   // runs this app with the user that owns it.
+-  const session_manager::Session* primary_session =
+-      session_manager::SessionManager::Get()->GetPrimarySession();
+-  CHECK(primary_session);
+-  Profile* primary_account_profile = Profile::FromBrowserContext(
+-      ash::BrowserContextHelper::Get()->GetBrowserContextByAccountId(
+-          primary_session->account_id()));
 +  Profile* primary_account_profile = PrimaryProfile();
    std::string shelf_app_id = guest_os::GetGuestOsShelfAppId(
        primary_account_profile, exo::GetShellApplicationId(window),
        exo::GetShellStartupId(window));
-@@ -252,6 +253,23 @@ std::string AppServiceAppWindowCrostiniTracker::GetShelfAppId(
+@@ -286,6 +278,27 @@ std::string AppServiceAppWindowCrostiniTracker::GetShelfAppId(
    return shelf_app_id;
  }
  
 +Profile* AppServiceAppWindowCrostiniTracker::PrimaryProfile() const {
-+  Profile* profile = ash::ProfileHelper::Get()->GetProfileByAccountId(
-+      user_manager::UserManager::Get()->GetPrimaryUser()->GetAccountId());
++  const session_manager::Session* primary_session =
++      session_manager::SessionManager::Get()->GetPrimarySession();
++  CHECK(primary_session);
++  Profile* profile = Profile::FromBrowserContext(
++      ash::BrowserContextHelper::Get()->GetBrowserContextByAccountId(
++          primary_session->account_id()));
 +  // Cros compatibility: the desktop's own Linux applications belong to its
 +  // one user, whose profile the shelf already holds. The lookup by account can
 +  // come back empty in an Cros session, and then no Linux application window
@@ -66,7 +79,7 @@ index c4bb3e8675a1..041560d10dcc 100644
      aura::Window* window,
      const std::string& app_name) {
 diff --git a/chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.h b/chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.h
-index e8bd2c9e1303..578671ba8f73 100644
+index 891cd47c92..c71df620b0 100644
 --- a/chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.h
 +++ b/chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.h
 @@ -45,6 +45,9 @@ class AppServiceAppWindowCrostiniTracker {
