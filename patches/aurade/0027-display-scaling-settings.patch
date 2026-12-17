@@ -1,8 +1,8 @@
 diff --git a/ash/display/cros_display_config.cc b/ash/display/cros_display_config.cc
-index 3030aeb6723c..49efc4ee00ed 100644
+index a41bf852d1..eaaa2ee2f5 100644
 --- a/ash/display/cros_display_config.cc
 +++ b/ash/display/cros_display_config.cc
-@@ -24,6 +24,7 @@
+@@ -22,6 +22,7 @@
  #include "ash/wm/tablet_mode/tablet_mode_controller.h"
  #include "base/functional/bind.h"
  #include "base/strings/string_number_conversions.h"
@@ -34,7 +34,7 @@ index 3030aeb6723c..49efc4ee00ed 100644
      info.available_display_zoom_factors.push_back(display_info.zoom_factor());
    }
  
-@@ -381,8 +390,8 @@ DisplayConfigResult ValidateDisplayProperties(
+@@ -376,8 +385,8 @@ DisplayConfigResult ValidateDisplayProperties(
    }
  
    // In Unified mode, the actual zoom factor will be picked by the system.
@@ -45,7 +45,7 @@ index 3030aeb6723c..49efc4ee00ed 100644
      display::ManagedDisplayMode current_mode;
      if (!display_manager->GetActiveModeForDisplayId(id, &current_mode)) {
        DISPLAY_LOG(ERROR) << "No active mode for display:" << dump_state();
-@@ -769,8 +778,12 @@ DisplayConfigResult CrosDisplayConfigImpl::SetDisplayProperties(
+@@ -764,8 +773,12 @@ DisplayConfigResult CrosDisplayConfigImpl::SetDisplayProperties(
    }
  
    if (properties.display_zoom_factor > 0) {
@@ -60,32 +60,18 @@ index 3030aeb6723c..49efc4ee00ed 100644
  
    // Set the display mode. Note: if this returns an error, other properties
 diff --git a/ash/display/cursor_window_controller.cc b/ash/display/cursor_window_controller.cc
-index 4d4ce0003036..369c951f64df 100644
+index cb9c4a72b3..7fead35657 100644
 --- a/ash/display/cursor_window_controller.cc
 +++ b/ash/display/cursor_window_controller.cc
 @@ -23,6 +23,7 @@
- #include "ash/session/session_controller_impl.h"
  #include "ash/shell.h"
+ #include "ash/wm/native_cursor_manager_ash.h"
  #include "base/command_line.h"
 +#include "base/system/sys_info.h"
  #include "components/prefs/pref_service.h"
  #include "third_party/skia/include/core/SkColor.h"
  #include "ui/aura/env.h"
-@@ -420,26 +421,30 @@ void CursorWindowController::SetLargeCursorSizeInDip(
-   large_cursor_size_in_dip =
-       std::max(large_cursor_size_in_dip, kMinLargeCursorSize);
- 
--  if (large_cursor_size_in_dip_ == large_cursor_size_in_dip)
-+  if (large_cursor_size_in_dip_ == large_cursor_size_in_dip) {
-     return;
-+  }
- 
-   large_cursor_size_in_dip_ = large_cursor_size_in_dip;
- 
--  if (display_.is_valid())
-+  if (display_.is_valid()) {
-     UpdateCursorImage();
-+  }
+@@ -425,16 +426,18 @@ void CursorWindowController::SetCustomCursorSize(
  }
  
  void CursorWindowController::SetCursorColor(SkColor cursor_color) {
@@ -106,7 +92,7 @@ index 4d4ce0003036..369c951f64df 100644
  }
  
  void CursorWindowController::SetCursorInverted(bool inverted) {
-@@ -492,8 +497,9 @@ bool CursorWindowController::ShouldEnableCursorCompositing() {
+@@ -487,8 +490,9 @@ bool CursorWindowController::ShouldEnableCursorCompositing() {
      return true;
    }
  
@@ -117,7 +103,7 @@ index 4d4ce0003036..369c951f64df 100644
  
    PrefService* prefs = shell->session_controller()->GetActivePrefService();
    if (!prefs) {
-@@ -528,16 +534,19 @@ bool CursorWindowController::ShouldEnableCursorCompositing() {
+@@ -521,16 +525,19 @@ bool CursorWindowController::ShouldEnableCursorCompositing() {
  }
  
  void CursorWindowController::SetCursorCompositingEnabled(bool enabled) {
@@ -140,7 +126,7 @@ index 4d4ce0003036..369c951f64df 100644
  }
  
  void CursorWindowController::UpdateContainer() {
-@@ -546,8 +555,9 @@ void CursorWindowController::UpdateContainer() {
+@@ -539,8 +546,9 @@ void CursorWindowController::UpdateContainer() {
      display::Display display =
          screen->GetDisplayNearestPoint(screen->GetCursorScreenPoint());
      DCHECK(display.is_valid());
@@ -151,7 +137,7 @@ index 4d4ce0003036..369c951f64df 100644
    } else {
      SetContainer(nullptr);
    }
-@@ -575,8 +585,9 @@ void CursorWindowController::SetDisplay(const display::Display& display) {
+@@ -568,8 +576,9 @@ void CursorWindowController::SetDisplay(const display::Display& display) {
    last_updated_.reset();
  
    aura::Window* root_window = Shell::GetRootWindowForDisplayId(display.id());
@@ -162,7 +148,7 @@ index 4d4ce0003036..369c951f64df 100644
  
    if (!is_cursor_compositing_enabled_) {
      return;
-@@ -641,8 +652,9 @@ void CursorWindowController::UpdateLocation(bool throttle) {
+@@ -634,8 +643,9 @@ void CursorWindowController::UpdateLocation(bool throttle) {
  }
  
  void CursorWindowController::SetCursor(gfx::NativeCursor cursor) {
@@ -173,7 +159,7 @@ index 4d4ce0003036..369c951f64df 100644
    cursor_ = cursor;
    UpdateCursorImage();
    UpdateCursorVisibility();
-@@ -839,15 +851,19 @@ void CursorWindowController::UpdateCursorImage() {
+@@ -831,15 +841,19 @@ void CursorWindowController::UpdateCursorImage() {
  void CursorWindowController::UpdateCursorVisibility() {
    bool visible = (visible_ && cursor_.type() != ui::mojom::CursorType::kNone);
    if (visible) {
@@ -197,7 +183,7 @@ index 4d4ce0003036..369c951f64df 100644
    }
  }
  
-@@ -884,6 +900,13 @@ const gfx::ImageSkia& CursorWindowController::GetCursorImageForTest() const {
+@@ -876,6 +890,13 @@ const gfx::ImageSkia& CursorWindowController::GetCursorImageForTest() const {
  }
  
  bool CursorWindowController::ShouldUseFastInk() const {
@@ -212,7 +198,7 @@ index 4d4ce0003036..369c951f64df 100644
    // support the inverted cursor feature.
    if (is_inverted_) {
 diff --git a/ash/display/display_configuration_controller.cc b/ash/display/display_configuration_controller.cc
-index f010b52a7089..d6f0fa28c91c 100644
+index f010b52a70..d6f0fa28c9 100644
 --- a/ash/display/display_configuration_controller.cc
 +++ b/ash/display/display_configuration_controller.cc
 @@ -52,6 +52,9 @@ display::DisplayPositionInUnifiedMatrix GetUnifiedModeShelfCellPosition() {
@@ -226,7 +212,7 @@ index f010b52a7089..d6f0fa28c91c 100644
  
    NOTREACHED();
 diff --git a/ash/display/root_window_transformers.cc b/ash/display/root_window_transformers.cc
-index 050fea7d427c..ddf94619fc89 100644
+index 050fea7d42..64583869a6 100644
 --- a/ash/display/root_window_transformers.cc
 +++ b/ash/display/root_window_transformers.cc
 @@ -106,6 +106,18 @@ class AshRootWindowTransformer : public RootWindowTransformer {
@@ -279,7 +265,7 @@ index 050fea7d427c..ddf94619fc89 100644
      // |screen_bounds| is the unified desktop logical bounds.
      // Calculate the unified height scale value, and apply the same scale on the
 diff --git a/ash/display/window_tree_host_manager.cc b/ash/display/window_tree_host_manager.cc
-index eaa350b7b029..9d5de8e0abdc 100644
+index eaa350b7b0..00e925567c 100644
 --- a/ash/display/window_tree_host_manager.cc
 +++ b/ash/display/window_tree_host_manager.cc
 @@ -30,12 +30,16 @@
@@ -374,7 +360,7 @@ index eaa350b7b029..9d5de8e0abdc 100644
 +  // Cros compatibility: under a generic Linux/Wayland host there is no
 +  // ChromeOS display configurator feeding Ash real mode updates. Keep Ash's
 +  // synthetic mode list pinned to the host surface, while real output selection
-+  // is handled by the Cros/Weston display-mode control.
++  // is handled by the Cros display-scale control.
 +  display_info.set_device_scale_factor(aura_display_scale);
 +  display_info.set_zoom_factor(1.f);
 +  display_info.AddZoomFactorForSize(host_size_in_pixels.ToString(), 1.f);
@@ -542,7 +528,7 @@ index eaa350b7b029..9d5de8e0abdc 100644
    display::Display old_primary_display =
        display::Screen::Get()->GetPrimaryDisplay();
 diff --git a/chrome/browser/resources/ash/settings/device_page/device_page_browser_proxy.ts b/chrome/browser/resources/ash/settings/device_page/device_page_browser_proxy.ts
-index 1d523840e28d..c30a3a2b39ca 100644
+index 18e54eba28..26b08626af 100644
 --- a/chrome/browser/resources/ash/settings/device_page/device_page_browser_proxy.ts
 +++ b/chrome/browser/resources/ash/settings/device_page/device_page_browser_proxy.ts
 @@ -103,6 +103,32 @@ export interface ExternalStorage {
@@ -578,15 +564,12 @@ index 1d523840e28d..c30a3a2b39ca 100644
  export interface DevicePageBrowserProxy {
    /** Initializes the mouse and touchpad handler. */
    initializePointers(): void;
-@@ -206,6 +232,21 @@ export interface DevicePageBrowserProxy {
+@@ -200,6 +226,18 @@ export interface DevicePageBrowserProxy {
     */
-   dragDisplayDelta(displayId: string, deltaX: number, deltaY: number): void;
+   highlightDisplay(id: string): void;
  
 +  /** Gets host DRM modes and current Cros compositor display config. */
 +  getAuraDisplayInfo(): Promise<AuraDisplayInfo>;
-+
-+  /** Saves the compositor display mode used by the next Cros session. */
-+  setAuraDisplayMode(mode: string): Promise<AuraDisplayInfo>;
 +
 +  /** Saves and applies the Cros UI scale factor. */
 +  setAuraDisplayScale(scale: number): Promise<AuraDisplayInfo>;
@@ -600,16 +583,12 @@ index 1d523840e28d..c30a3a2b39ca 100644
    updateStorageInfo(): void;
  
    getStorageEncryptionInfo(): Promise<string>;
-@@ -314,6 +355,26 @@ export class DevicePageBrowserProxyImpl implements DevicePageBrowserProxy {
-     chrome.send('dragDisplayDelta', [displayId, deltaX, deltaY]);
+@@ -304,6 +342,22 @@ export class DevicePageBrowserProxyImpl implements DevicePageBrowserProxy {
+     chrome.send('highlightDisplay', [id]);
    }
  
 +  getAuraDisplayInfo(): Promise<AuraDisplayInfo> {
 +    return sendWithPromise('getAuraDisplayInfo');
-+  }
-+
-+  setAuraDisplayMode(mode: string): Promise<AuraDisplayInfo> {
-+    return sendWithPromise('setAuraDisplayMode', mode);
 +  }
 +
 +  setAuraDisplayScale(scale: number): Promise<AuraDisplayInfo> {
@@ -628,15 +607,14 @@ index 1d523840e28d..c30a3a2b39ca 100644
      chrome.send('updateStorageInfo');
    }
 diff --git a/chrome/browser/resources/ash/settings/device_page/display.html b/chrome/browser/resources/ash/settings/device_page/display.html
-index a65b096ea310..43867417f652 100644
+index dd5e890a5b..6fb6cd147c 100644
 --- a/chrome/browser/resources/ash/settings/device_page/display.html
 +++ b/chrome/browser/resources/ash/settings/device_page/display.html
-@@ -57,6 +57,20 @@
+@@ -57,6 +57,18 @@
      display: flex;
      flex-direction: column;
    }
 +
-+  #auraDisplayActions,
 +  #auraFeatureProfileActions {
 +    align-items: center;
 +    display: flex;
@@ -645,14 +623,13 @@ index a65b096ea310..43867417f652 100644
 +    justify-content: flex-end;
 +  }
 +
-+  #auraDisplayModeSelector,
 +  #auraFeatureProfileSelector {
 +    min-width: 180px;
 +  }
  </style>
  
- <!-- Display Shiny Performance Mode Controller -->
-@@ -201,7 +215,9 @@
+ <!-- Arrangement section -->
+@@ -187,7 +199,9 @@
    </template>
  
    <!-- Display zoom selection slider -->
@@ -663,7 +640,7 @@ index a65b096ea310..43867417f652 100644
      <div class="start text-area layout vertical">
        <div id="displayZoomLabel" aria-hidden="true">
          $i18n{displayZoomLabel}
-@@ -236,6 +252,83 @@
+@@ -222,6 +236,58 @@
      </settings-slider>
    </div>
  
@@ -689,31 +666,6 @@ index a65b096ea310..43867417f652 100644
 +              auraDisplayScaleAvailable_,
 +              auraDisplayScaleApplyInProgress_,
 +              auraDisplayScalePref_.value)]]">
-+        Apply
-+      </cr-button>
-+    </div>
-+  </div>
-+
-+  <div class="settings-box indented two-line">
-+    <div class="start text-area layout vertical" aria-hidden="true">
-+      <div>Cros display mode</div>
-+      <div class="secondary self-start" id="auraDisplaySublabel">
-+        [[auraDisplayStatus_]]
-+      </div>
-+    </div>
-+    <div id="auraDisplayActions">
-+      <settings-dropdown-menu id="auraDisplayModeSelector"
-+          pref="{{auraDisplayModePref_}}"
-+          disabled="[[!auraDisplayAvailable_]]"
-+          label="Cros display mode"
-+          aria-describedby="auraDisplaySublabel"
-+          menu-options="[[auraDisplayModeOptions_]]">
-+      </settings-dropdown-menu>
-+      <cr-button on-click="onAuraDisplayApplyClick_"
-+          disabled$="[[isAuraDisplayApplyDisabled_(
-+              auraDisplayAvailable_,
-+              auraDisplayApplyInProgress_,
-+              auraDisplayModePref_.value)]]">
 +        Apply
 +      </cr-button>
 +    </div>
@@ -748,7 +700,7 @@ index a65b096ea310..43867417f652 100644
    <template is="dom-if"
        if="[[showDropDownResolutionSetting_(selectedDisplay)]]" restamp>
 diff --git a/chrome/browser/resources/ash/settings/device_page/display.ts b/chrome/browser/resources/ash/settings/device_page/display.ts
-index 38153b296f06..0528eb434af8 100644
+index 8d8c732797..9b250b31a5 100644
 --- a/chrome/browser/resources/ash/settings/device_page/display.ts
 +++ b/chrome/browser/resources/ash/settings/device_page/display.ts
 @@ -8,6 +8,7 @@
@@ -759,8 +711,8 @@ index 38153b296f06..0528eb434af8 100644
  import 'chrome://resources/ash/common/cr_elements/cr_link_row/cr_link_row.js';
  import 'chrome://resources/ash/common/cr_elements/cr_slider/cr_slider.js';
  import 'chrome://resources/ash/common/cr_elements/cr_tabs/cr_tabs.js';
-@@ -47,7 +48,11 @@ import {Setting} from '../mojom-webui/setting.mojom-webui.js';
- import type {Route} from '../router.js';
+@@ -47,7 +48,11 @@ import type {Route} from '../os_settings_routes.js';
+ import {PrefsMixin} from '../prefs/prefs_mixin.js';
  import {routes} from '../router.js';
  
 -import type {DevicePageBrowserProxy} from './device_page_browser_proxy.js';
@@ -772,20 +724,10 @@ index 38153b296f06..0528eb434af8 100644
  import {DevicePageBrowserProxyImpl, getDisplayApi} from './device_page_browser_proxy.js';
  import {getTemplate} from './display.html.js';
  import type {SettingsDisplayOverscanDialogElement} from './display_overscan_dialog.js';
-@@ -134,6 +139,90 @@ export class SettingsDisplayElement extends SettingsDisplayElementBase {
+@@ -134,6 +139,62 @@ export class SettingsDisplayElement extends SettingsDisplayElementBase {
          },
        },
  
-+      auraDisplayAvailable_: {
-+        type: Boolean,
-+        value: false,
-+      },
-+
-+      auraDisplayApplyInProgress_: {
-+        type: Boolean,
-+        value: false,
-+      },
-+
 +      auraDisplayScaleApplyInProgress_: {
 +        type: Boolean,
 +        value: false,
@@ -813,24 +755,6 @@ index 38153b296f06..0528eb434af8 100644
 +      },
 +
 +      auraDisplayScaleStatus_: String,
-+
-+      auraDisplayModeOptions_: {
-+        type: Array,
-+        value: [],
-+      },
-+
-+      auraDisplayModePref_: {
-+        type: Object,
-+        value() {
-+          return {
-+            key: 'fakeAuraDisplayModePref',
-+            type: chrome.settingsPrivate.PrefType.STRING,
-+            value: '',
-+          };
-+        },
-+      },
-+
-+      auraDisplayStatus_: String,
 +
 +      auraFeatureProfileAvailable_: {
 +        type: Boolean,
@@ -863,15 +787,10 @@ index 38153b296f06..0528eb434af8 100644
        displays: Array,
  
        layouts: Array,
-@@ -305,6 +394,16 @@ export class SettingsDisplayElement extends SettingsDisplayElementBase {
+@@ -293,6 +354,11 @@ export class SettingsDisplayElement extends SettingsDisplayElementBase {
    ]);
  
    declare private readonly ambientColorAvailable_: boolean;
-+  declare private auraDisplayApplyInProgress_: boolean;
-+  declare private auraDisplayAvailable_: boolean;
-+  declare private auraDisplayModeOptions_: DropdownMenuOptionList;
-+  declare private auraDisplayModePref_: chrome.settingsPrivate.PrefObject;
-+  declare private auraDisplayStatus_: string;
 +  declare private auraFeatureProfileApplyInProgress_: boolean;
 +  declare private auraFeatureProfileAvailable_: boolean;
 +  declare private auraFeatureProfileOptions_: DropdownMenuOptionList;
@@ -880,7 +799,7 @@ index 38153b296f06..0528eb434af8 100644
    private browserProxy_: DevicePageBrowserProxy;
    declare private brightnessSliderMax_: number;
    declare private brightnessSliderMin_: number;
-@@ -336,6 +435,11 @@ export class SettingsDisplayElement extends SettingsDisplayElementBase {
+@@ -322,6 +388,11 @@ export class SettingsDisplayElement extends SettingsDisplayElementBase {
    declare private selectedZoomPref_: chrome.settingsPrivate.PrefObject;
    declare private readonly unifiedDesktopAvailable_: boolean;
    declare private unifiedDesktopMode_: boolean;
@@ -892,7 +811,7 @@ index 38153b296f06..0528eb434af8 100644
    declare private zoomValues_: SliderTick[];
  
    constructor() {
-@@ -394,6 +498,8 @@ export class SettingsDisplayElement extends SettingsDisplayElementBase {
+@@ -380,6 +451,8 @@ export class SettingsDisplayElement extends SettingsDisplayElementBase {
      getDisplayApi().onDisplayChanged.addListener(this.displayChangedListener_);
  
      this.getDisplayInfo_();
@@ -901,19 +820,13 @@ index 38153b296f06..0528eb434af8 100644
      this.$.displaySizeSlider.updateValueInstantly = false;
  
      const {isTabletMode} = await this.displaySettingsProvider.observeTabletMode(
-@@ -538,6 +644,219 @@ export class SettingsDisplayElement extends SettingsDisplayElementBase {
+@@ -524,6 +597,172 @@ export class SettingsDisplayElement extends SettingsDisplayElementBase {
          (displays: DisplayUnitInfo[]) => this.displayInfoFetched_(displays));
    }
  
 +  private refreshAuraDisplayInfo_(): void {
 +    this.browserProxy_.getAuraDisplayInfo()
 +        .then(info => {
-+          this.auraDisplayAvailable_ = info.available;
-+          this.auraDisplayModeOptions_ =
-+              info.modes.map(mode => ({name: mode, value: mode}));
-+          const selectedMode = info.currentMode || info.configuredMode ||
-+              (info.modes.length ? info.modes[0] : '');
-+          this.set('auraDisplayModePref_.value', selectedMode);
 +          this.auraDisplayScaleAvailable_ = info.scaleAvailable;
 +          this.auraDisplayScaleOptions_ =
 +              info.scaleOptions.map(scale => ({
@@ -923,15 +836,12 @@ index 38153b296f06..0528eb434af8 100644
 +              }));
 +          const selectedScale = info.configuredScale || info.currentScale || 1;
 +          this.set('auraDisplayScalePref_.value', selectedScale);
-+          this.auraDisplayStatus_ = this.getAuraDisplayStatus_(info);
 +          this.auraDisplayScaleStatus_ =
 +              this.getAuraDisplayScaleStatus_(info);
 +        })
 +        .catch(error => {
 +          console.warn('Unable to load Cros display info', error);
-+          this.auraDisplayAvailable_ = false;
 +          this.auraDisplayScaleAvailable_ = false;
-+          this.auraDisplayStatus_ = 'Display mode controls are unavailable';
 +          this.auraDisplayScaleStatus_ =
 +              'Display scale controls are unavailable';
 +        });
@@ -1032,16 +942,6 @@ index 38153b296f06..0528eb434af8 100644
 +    return !available || applyInProgress || !profile;
 +  }
 +
-+  private getAuraDisplayStatus_(info: AuraDisplayInfo): string {
-+    if (!info.available) {
-+      return info.status || 'No DRM display modes found';
-+    }
-+
-+    const connector = info.connector || 'display';
-+    const currentMode = info.currentMode || info.configuredMode || 'not set';
-+    return `Output ${connector}, configured for ${currentMode}`;
-+  }
-+
 +  private getAuraDisplayScaleStatus_(info: AuraDisplayInfo): string {
 +    const configuredScale = info.configuredScale || 1;
 +    const currentScale = info.currentScale || configuredScale;
@@ -1051,34 +951,6 @@ index 38153b296f06..0528eb434af8 100644
 +      return `Currently ${currentPercent}%`;
 +    }
 +    return `Configured ${configuredPercent}%, currently ${currentPercent}%`;
-+  }
-+
-+  private onAuraDisplayApplyClick_(): void {
-+    const mode = String(this.auraDisplayModePref_.value || '');
-+    if (!mode || this.auraDisplayApplyInProgress_) {
-+      return;
-+    }
-+
-+    this.auraDisplayApplyInProgress_ = true;
-+    this.browserProxy_.setAuraDisplayMode(mode)
-+        .then(info => {
-+          this.auraDisplayAvailable_ = info.available;
-+          this.set('auraDisplayModePref_.value', info.configuredMode || mode);
-+          this.auraDisplayStatus_ =
-+              `${this.getAuraDisplayStatus_(info)}. Restart Cros to apply.`;
-+        })
-+        .catch(error => {
-+          console.warn('Unable to save Cros display mode', error);
-+          this.auraDisplayStatus_ = 'Could not save display mode';
-+        })
-+        .finally(() => {
-+          this.auraDisplayApplyInProgress_ = false;
-+        });
-+  }
-+
-+  private isAuraDisplayApplyDisabled_(
-+      available: boolean, applyInProgress: boolean, mode: string): boolean {
-+    return !available || applyInProgress || !mode;
 +  }
 +
 +  private onAuraDisplayScaleApplyClick_(): void {
@@ -1122,10 +994,10 @@ index 38153b296f06..0528eb434af8 100644
      if (!displays.length) {
        return;
 diff --git a/chrome/browser/ui/webui/ash/settings/pages/device/device_display_handler.cc b/chrome/browser/ui/webui/ash/settings/pages/device/device_display_handler.cc
-index ec9b145fde4c..b65980c56de3 100644
+index 5496ed9a07..c93b87119b 100644
 --- a/chrome/browser/ui/webui/ash/settings/pages/device/device_display_handler.cc
 +++ b/chrome/browser/ui/webui/ash/settings/pages/device/device_display_handler.cc
-@@ -4,16 +4,663 @@
+@@ -4,16 +4,521 @@
  
  #include "chrome/browser/ui/webui/ash/settings/pages/device/device_display_handler.h"
  
@@ -1161,7 +1033,6 @@ index ec9b145fde4c..b65980c56de3 100644
 +namespace {
 +
 +constexpr char kSysDrmPath[] = "/sys/class/drm";
-+constexpr char kWestonConfigPath[] = ".config/weston.ini";
 +constexpr char kAuraDisplayConfigPath[] = ".config/cros/display.conf";
 +constexpr char kAuraFeaturesConfigPath[] = ".config/cros/features.conf";
 +constexpr char kAuraDisplayScaleEnv[] = "CROS_DISPLAY_SCALE";
@@ -1229,16 +1100,6 @@ index ec9b145fde4c..b65980c56de3 100644
 +    return kAuraDisplayScaleDefault;
 +  }
 +  return std::clamp(scale, kAuraDisplayScaleMin, kAuraDisplayScaleMax);
-+}
-+
-+std::optional<base::FilePath> GetWestonConfigFile() {
-+  auto env = base::Environment::Create();
-+  std::optional<std::string> home = env->GetVar("HOME");
-+  if (!home || home->empty()) {
-+    return std::nullopt;
-+  }
-+
-+  return base::FilePath(*home).Append(kWestonConfigPath);
 +}
 +
 +std::optional<base::FilePath> GetAuraDisplayConfigFile() {
@@ -1494,37 +1355,6 @@ index ec9b145fde4c..b65980c56de3 100644
 +  return result;
 +}
 +
-+std::string GetConfiguredWestonMode() {
-+  const std::optional<base::FilePath> config_path = GetWestonConfigFile();
-+  if (!config_path) {
-+    return std::string();
-+  }
-+
-+  std::string contents;
-+  if (!base::ReadFileToString(*config_path, &contents)) {
-+    return std::string();
-+  }
-+
-+  bool in_output_section = false;
-+  for (const std::string& line : base::SplitString(
-+           contents, "\n", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL)) {
-+    std::string trimmed;
-+    base::TrimWhitespaceASCII(line, base::TRIM_ALL, &trimmed);
-+    if (trimmed.starts_with("[") && trimmed.ends_with("]")) {
-+      in_output_section = trimmed == "[output]";
-+      continue;
-+    }
-+    if (!in_output_section || !trimmed.starts_with("mode=")) {
-+      continue;
-+    }
-+
-+    const std::string mode = trimmed.substr(5);
-+    return IsValidMode(mode) ? mode : std::string();
-+  }
-+
-+  return std::string();
-+}
-+
 +AuraDisplayState GetAuraDisplayState() {
 +  AuraDisplayState state;
 +
@@ -1557,7 +1387,9 @@ index ec9b145fde4c..b65980c56de3 100644
 +    break;
 +  }
 +
-+  state.configured_mode = GetConfiguredWestonMode();
++  // Cros runs without Weston: no weston.ini mode source. The DRM mode list
++  // above stays informational; only the display scale is configurable.
++  state.configured_mode = std::string();
 +  state.configured_scale = GetConfiguredAuraDisplayScale();
 +  state.current_scale = state.configured_scale;
 +  state.available = !state.connector.empty() && !state.modes.empty();
@@ -1591,108 +1423,6 @@ index ec9b145fde4c..b65980c56de3 100644
 +
 +base::DictValue GetAuraDisplayValueOnBlockingThread() {
 +  return AuraDisplayStateToValue(GetAuraDisplayState());
-+}
-+
-+std::string BuildUpdatedWestonConfig(const std::string& original,
-+                                     const std::string& connector,
-+                                     const std::string& mode) {
-+  std::vector<std::string> output;
-+  bool in_output_section = false;
-+  bool saw_output_section = false;
-+  bool wrote_name = false;
-+  bool wrote_mode = false;
-+
-+  auto finish_output_section = [&]() {
-+    if (!in_output_section) {
-+      return;
-+    }
-+    if (!wrote_name) {
-+      output.push_back("name=" + connector);
-+    }
-+    if (!wrote_mode) {
-+      output.push_back("mode=" + mode);
-+    }
-+    wrote_name = false;
-+    wrote_mode = false;
-+  };
-+
-+  for (const std::string& line : base::SplitString(
-+           original, "\n", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL)) {
-+    std::string trimmed;
-+    base::TrimWhitespaceASCII(line, base::TRIM_ALL, &trimmed);
-+    if (trimmed.starts_with("[") && trimmed.ends_with("]")) {
-+      finish_output_section();
-+      in_output_section = trimmed == "[output]";
-+      saw_output_section |= in_output_section;
-+      output.push_back(line);
-+      continue;
-+    }
-+
-+    if (in_output_section && trimmed.starts_with("name=")) {
-+      output.push_back("name=" + connector);
-+      wrote_name = true;
-+      continue;
-+    }
-+    if (in_output_section && trimmed.starts_with("mode=")) {
-+      output.push_back("mode=" + mode);
-+      wrote_mode = true;
-+      continue;
-+    }
-+
-+    output.push_back(line);
-+  }
-+
-+  finish_output_section();
-+
-+  if (!saw_output_section) {
-+    if (!output.empty() && !output.back().empty()) {
-+      output.push_back(std::string());
-+    }
-+    output.push_back("[output]");
-+    output.push_back("name=" + connector);
-+    output.push_back("mode=" + mode);
-+  }
-+
-+  return base::JoinString(output, "\n") + "\n";
-+}
-+
-+bool WriteWestonDisplayMode(const std::string& connector,
-+                            const std::string& mode) {
-+  const std::optional<base::FilePath> config_path = GetWestonConfigFile();
-+  if (!config_path || !base::CreateDirectory(config_path->DirName())) {
-+    return false;
-+  }
-+
-+  std::string original;
-+  base::ReadFileToString(*config_path, &original);
-+  return base::WriteFile(*config_path,
-+                         BuildUpdatedWestonConfig(original, connector, mode));
-+}
-+
-+base::DictValue SetAuraDisplayModeOnBlockingThread(std::string requested_mode) {
-+  AuraDisplayState state = GetAuraDisplayState();
-+  const bool valid_mode = IsValidMode(requested_mode) &&
-+                          std::find(state.modes.begin(), state.modes.end(),
-+                                    requested_mode) != state.modes.end();
-+
-+  std::string status;
-+  bool success = false;
-+  if (!state.available) {
-+    status = "No DRM display modes found";
-+  } else if (!valid_mode) {
-+    status = "Unsupported display mode";
-+  } else if (!WriteWestonDisplayMode(state.connector, requested_mode)) {
-+    status = "Unable to save display mode";
-+  } else {
-+    state.configured_mode = requested_mode;
-+    status = "Ready";
-+    success = true;
-+  }
-+
-+  base::DictValue result = AuraDisplayStateToValue(state);
-+  result.Set("success", success);
-+  result.Set("status", status);
-+  return result;
 +}
 +
 +base::DictValue SetAuraDisplayScaleOnBlockingThread(double requested_scale) {
@@ -1789,19 +1519,14 @@ index ec9b145fde4c..b65980c56de3 100644
  
  DisplayHandler::DisplayHandler()
      : cros_display_config_(CHECK_DEREF(Shell::Get()->cros_display_config())) {}
-@@ -32,6 +679,31 @@ void DisplayHandler::RegisterMessages() {
-       "dragDisplayDelta",
-       base::BindRepeating(&DisplayHandler::HandleDragDisplayDelta,
+@@ -27,6 +532,26 @@ void DisplayHandler::RegisterMessages() {
+       "highlightDisplay",
+       base::BindRepeating(&DisplayHandler::HandleHighlightDisplay,
                            base::Unretained(this)));
 +
 +  web_ui()->RegisterMessageCallback(
 +      "getAuraDisplayInfo",
 +      base::BindRepeating(&DisplayHandler::HandleGetAuraDisplayInfo,
-+                          base::Unretained(this)));
-+
-+  web_ui()->RegisterMessageCallback(
-+      "setAuraDisplayMode",
-+      base::BindRepeating(&DisplayHandler::HandleSetAuraDisplayMode,
 +                          base::Unretained(this)));
 +
 +  web_ui()->RegisterMessageCallback(
@@ -1821,8 +1546,8 @@ index ec9b145fde4c..b65980c56de3 100644
  }
  
  void DisplayHandler::HandleHighlightDisplay(const base::ListValue& args) {
-@@ -64,4 +736,154 @@ void DisplayHandler::HandleDragDisplayDelta(const base::ListValue& args) {
-   cros_display_config_->DragDisplayDelta(display_id, delta_x, delta_y);
+@@ -43,4 +568,123 @@ void DisplayHandler::HandleHighlightDisplay(const base::ListValue& args) {
+   cros_display_config_->HighlightDisplay(display_id);
  }
  
 +void DisplayHandler::HandleGetAuraDisplayInfo(const base::ListValue& args) {
@@ -1834,20 +1559,6 @@ index ec9b145fde4c..b65980c56de3 100644
 +      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
 +      base::BindOnce(&GetAuraDisplayValueOnBlockingThread),
 +      base::BindOnce(&DisplayHandler::ResolveAuraDisplayInfo,
-+                     weak_ptr_factory_.GetWeakPtr(), std::move(callback_id)));
-+}
-+
-+void DisplayHandler::HandleSetAuraDisplayMode(const base::ListValue& args) {
-+  AllowJavascript();
-+
-+  CHECK_EQ(2U, args.size());
-+  std::string callback_id = args[0].GetString();
-+  std::string requested_mode = args[1].GetString();
-+  base::ThreadPool::PostTaskAndReplyWithResult(
-+      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
-+      base::BindOnce(&SetAuraDisplayModeOnBlockingThread,
-+                     std::move(requested_mode)),
-+      base::BindOnce(&DisplayHandler::ResolveAuraDisplayMode,
 +                     weak_ptr_factory_.GetWeakPtr(), std::move(callback_id)));
 +}
 +
@@ -1907,23 +1618,6 @@ index ec9b145fde4c..b65980c56de3 100644
 +  ResolveJavascriptCallback(base::Value(std::move(callback_id)), info);
 +}
 +
-+void DisplayHandler::ResolveAuraDisplayMode(std::string callback_id,
-+                                            base::DictValue result) {
-+  if (!IsJavascriptAllowed()) {
-+    return;
-+  }
-+
-+  const bool success = result.FindBool("success").value_or(false);
-+  if (!success) {
-+    const std::string* status = result.FindString("status");
-+    RejectJavascriptCallback(base::Value(std::move(callback_id)),
-+                             base::Value(status ? *status : "Failed"));
-+    return;
-+  }
-+
-+  ResolveJavascriptCallback(base::Value(std::move(callback_id)), result);
-+}
-+
 +void DisplayHandler::ResolveAuraDisplayScale(std::string callback_id,
 +                                             base::DictValue result) {
 +  if (!IsJavascriptAllowed()) {
@@ -1977,7 +1671,7 @@ index ec9b145fde4c..b65980c56de3 100644
 +
  }  // namespace ash::settings
 diff --git a/chrome/browser/ui/webui/ash/settings/pages/device/device_display_handler.h b/chrome/browser/ui/webui/ash/settings/pages/device/device_display_handler.h
-index ed341408420e..c35d9d8f9a41 100644
+index 6f5acad978..5e259c866f 100644
 --- a/chrome/browser/ui/webui/ash/settings/pages/device/device_display_handler.h
 +++ b/chrome/browser/ui/webui/ash/settings/pages/device/device_display_handler.h
 @@ -5,7 +5,10 @@
@@ -1999,17 +1693,15 @@ index ed341408420e..c35d9d8f9a41 100644
  class ListValue;
  }  // namespace base
  
-@@ -34,8 +38,21 @@ class DisplayHandler : public content::WebUIMessageHandler {
+@@ -33,8 +37,19 @@ class DisplayHandler : public content::WebUIMessageHandler {
+ 
   private:
    void HandleHighlightDisplay(const base::ListValue& args);
-   void HandleDragDisplayDelta(const base::ListValue& args);
 +  void HandleGetAuraDisplayInfo(const base::ListValue& args);
-+  void HandleSetAuraDisplayMode(const base::ListValue& args);
 +  void HandleSetAuraDisplayScale(const base::ListValue& args);
 +  void HandleGetAuraFeatureProfileInfo(const base::ListValue& args);
 +  void HandleSetAuraFeatureProfile(const base::ListValue& args);
 +  void ResolveAuraDisplayInfo(std::string callback_id, base::DictValue info);
-+  void ResolveAuraDisplayMode(std::string callback_id, base::DictValue result);
 +  void ResolveAuraDisplayScale(std::string callback_id, base::DictValue result);
 +  void ResolveAuraFeatureProfileInfo(std::string callback_id,
 +                                     base::DictValue info);
@@ -2022,10 +1714,10 @@ index ed341408420e..c35d9d8f9a41 100644
  
  }  // namespace ash::settings
 diff --git a/ui/display/manager/display_manager.cc b/ui/display/manager/display_manager.cc
-index 6b417cdeed48..17ff3c7c5d69 100644
+index 1d7a2f6aae..fb35aabb47 100644
 --- a/ui/display/manager/display_manager.cc
 +++ b/ui/display/manager/display_manager.cc
-@@ -783,8 +783,9 @@ void DisplayManager::OnScreenBrightnessChanged(float brightness) {
+@@ -779,8 +779,9 @@ void DisplayManager::OnScreenBrightnessChanged(float brightness) {
      display_info_list.emplace_back(info);
    }
  
@@ -2036,10 +1728,10 @@ index 6b417cdeed48..17ff3c7c5d69 100644
  }
  
  bool DisplayManager::SetDisplayMode(int64_t display_id,
-@@ -1905,6 +1906,13 @@ void DisplayManager::ClearTouchCalibrationData(
+@@ -1896,6 +1897,13 @@ void DisplayManager::ClearTouchCalibrationData(
  void DisplayManager::UpdateZoomFactor(int64_t display_id, float zoom_factor) {
-   DCHECK(zoom_factor > 0);
-   DCHECK_NE(display_id, kInvalidDisplayId);
+   CHECK(zoom_factor > 0, base::NotFatalUntil::M163);
+   CHECK_NE(display_id, kInvalidDisplayId, base::NotFatalUntil::M163);
 +  if (!base::SysInfo::IsRunningOnChromeOS()) {
 +    // Cros compatibility: non-ChromeOS Linux hosts do not have the ChromeOS
 +    // native display stack behind Ash. Applying display zoom here changes the
