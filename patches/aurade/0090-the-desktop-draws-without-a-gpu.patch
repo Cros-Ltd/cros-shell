@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
-index 15d4674163ed..d45b96506390 100644
+index fef22e7879..4171b4a03a 100644
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -782,6 +782,9 @@ if (is_chromeos) {
+@@ -779,6 +779,9 @@ if (is_chromeos) {
        "//chrome/browser/ash/exo",
        "//chromeos/ash/experiences/arc",
        "//components/exo/server",
@@ -13,7 +13,7 @@ index 15d4674163ed..d45b96506390 100644
    }
  
 diff --git a/chrome/browser/exo_parts.cc b/chrome/browser/exo_parts.cc
-index 730c043bd604..458f6a9c1fb9 100644
+index 730c043bd6..0564bdb9c0 100644
 --- a/chrome/browser/exo_parts.cc
 +++ b/chrome/browser/exo_parts.cc
 @@ -10,6 +10,7 @@
@@ -56,7 +56,7 @@ index 730c043bd604..458f6a9c1fb9 100644
  }
  
 diff --git a/content/browser/compositor/viz_process_transport_factory.cc b/content/browser/compositor/viz_process_transport_factory.cc
-index 53219f0aaeb8..b403b3765f8b 100644
+index 60ccb970ae..ace741d31e 100644
 --- a/content/browser/compositor/viz_process_transport_factory.cc
 +++ b/content/browser/compositor/viz_process_transport_factory.cc
 @@ -4,11 +4,14 @@
@@ -71,10 +71,10 @@ index 53219f0aaeb8..b403b3765f8b 100644
  #include "base/command_line.h"
  #include "base/debug/dump_without_crashing.h"
 +#include "base/environment.h"
+ #include "base/feature_list.h"
  #include "base/functional/bind.h"
  #include "base/memory/raw_ptr.h"
- #include "base/memory/scoped_refptr.h"
-@@ -266,10 +269,25 @@ ui::ContextFactory* VizProcessTransportFactory::GetContextFactory() {
+@@ -301,10 +304,25 @@ ui::ContextFactory* VizProcessTransportFactory::GetContextFactory() {
  void VizProcessTransportFactory::DisableGpuCompositing(
      ui::Compositor* guilty_compositor) {
  #if BUILDFLAG(IS_CHROMEOS)
@@ -104,7 +104,7 @@ index 53219f0aaeb8..b403b3765f8b 100644
  #else
    if (base::CommandLine::ForCurrentProcess()->HasSwitch(
            switches::kDisableSoftwareCompositingFallback)) {
-@@ -279,6 +297,7 @@ void VizProcessTransportFactory::DisableGpuCompositing(
+@@ -314,6 +332,7 @@ void VizProcessTransportFactory::DisableGpuCompositing(
    }
  
    DVLOG(1) << "Switching to software compositing.";
@@ -112,7 +112,7 @@ index 53219f0aaeb8..b403b3765f8b 100644
  
    is_gpu_compositing_disabled_ = true;
  
-@@ -319,7 +338,6 @@ void VizProcessTransportFactory::DisableGpuCompositing(
+@@ -352,7 +371,6 @@ void VizProcessTransportFactory::DisableGpuCompositing(
      if (visible)
        compositor->SetVisible(true);
    }
@@ -121,7 +121,7 @@ index 53219f0aaeb8..b403b3765f8b 100644
  
  void VizProcessTransportFactory::OnGpuProcessLost() {
 diff --git a/content/browser/gpu/gpu_process_host.cc b/content/browser/gpu/gpu_process_host.cc
-index 1b29f20028bf..bfa557d8ceef 100644
+index 2b418b5e1f..4cb8e09c1c 100644
 --- a/content/browser/gpu/gpu_process_host.cc
 +++ b/content/browser/gpu/gpu_process_host.cc
 @@ -10,6 +10,8 @@
@@ -141,7 +141,7 @@ index 1b29f20028bf..bfa557d8ceef 100644
  #include "base/feature_list.h"
  #include "base/functional/bind.h"
  #include "base/functional/callback_helpers.h"
-@@ -1249,9 +1252,24 @@ bool GpuProcessHost::GpuAccessAllowed() const {
+@@ -1272,9 +1275,24 @@ bool GpuProcessHost::GpuAccessAllowed() const {
  }
  
  void GpuProcessHost::DisableGpuCompositing() {
