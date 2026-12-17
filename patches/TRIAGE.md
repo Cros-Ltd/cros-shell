@@ -264,8 +264,16 @@ BrowserContextHelper); o item de shelf em si é do NEO.
 SetCursorType`); include/dep/global do NEO 0001 reaproveitados e o
 stub record-only do NEO removido (2 globais p/ a msm interface não
 coexistem; sem o 0117 o cursor nunca mudava).
+Feito no lote R3: `cros/0024` (neutro de AUR 0024): power via
+logind D-Bus — `LogindPowerClient` novo (PowerOff/Reboot/Suspend +
+PrepareForSleep; thread+bus próprios como o lock bridge); fake client
+c/ sysfs bateria/backlight (env `CROS_USE_HOST_POWER_STATUS`) e
+`OnPrepareForSleep`; shutdown/restart via logind; item "Restart Cros"
+no menu (string/view-id novos). Sem lid (gap: logind faz
+HandleLidSwitch; Ash não vê o estado da tampa). Posição em SERIES:
+logo antes de 0131 (pré-requisito textual de 0133, comportamental
+de 0131). Responde TRIAGE Q6 (sim: logind, sem systemctl).
 Falta escrever (originais AuraDE entre parênteses):
-- `cros/0024` (AUR 0024): power via logind D-Bus (hoje chama systemctl).
 - `cros/0033` (AUR 0033): `org.cros.HostBridge.Packages` → NotSupported (stub MVP).
 - `cros/0035` (AUR 0035): paleta/tipo Cros (`font_family_cros_*`).
 - `cros/0096` (AUR 0096): about + wallpapers Cros (sem pacman/Arch).
