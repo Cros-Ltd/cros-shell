@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/web_applications/commands/external_app_resolution_command.cc b/chrome/browser/web_applications/commands/external_app_resolution_command.cc
-index 97012a39098e..d091acd44ef7 100644
+index df5895dff2..456049d60e 100644
 --- a/chrome/browser/web_applications/commands/external_app_resolution_command.cc
 +++ b/chrome/browser/web_applications/commands/external_app_resolution_command.cc
-@@ -770,6 +770,39 @@ void ExternalAppResolutionCommand::InstallFromInfo() {
+@@ -813,6 +813,39 @@ void ExternalAppResolutionCommand::InstallFromInfo() {
                 std::move(install_params_->additional_search_terms));
    web_app_info_->install_url = install_params_->install_url;
  
@@ -43,18 +43,18 @@ index 97012a39098e..d091acd44ef7 100644
    // as trusted ones.
    // Do note that we don't set the trusted icon bitmaps here. That will be
 diff --git a/chrome/browser/web_applications/commands/external_app_resolution_command.h b/chrome/browser/web_applications/commands/external_app_resolution_command.h
-index d59b167f46d2..18c3b82a22cd 100644
+index dccc84977a..1c997823df 100644
 --- a/chrome/browser/web_applications/commands/external_app_resolution_command.h
 +++ b/chrome/browser/web_applications/commands/external_app_resolution_command.h
-@@ -30,6 +30,7 @@
- #include "components/webapps/browser/installable/installable_logging.h"
+@@ -31,6 +31,7 @@
  #include "components/webapps/browser/installable/installable_metrics.h"
  #include "components/webapps/browser/uninstall_result_code.h"
+ #include "third_party/blink/public/common/manifest/manifest.h"
 +#include "third_party/skia/include/core/SkBitmap.h"
  
  class BrowserWindowInterface;
  class Profile;
-@@ -147,6 +148,8 @@ class ExternalAppResolutionCommand
+@@ -151,6 +152,8 @@ class ExternalAppResolutionCommand
  
    // Offline installation path:
    void InstallFromInfo();
@@ -64,7 +64,7 @@ index d59b167f46d2..18c3b82a22cd 100644
    void OnInstallFromInfoCompleted(webapps::AppId app_id,
                                    webapps::InstallResultCode code);
 diff --git a/chrome/browser/web_applications/external_install_options.cc b/chrome/browser/web_applications/external_install_options.cc
-index a46cff62fc4d..ddfb7768759d 100644
+index a46cff62fc..ddfb776875 100644
 --- a/chrome/browser/web_applications/external_install_options.cc
 +++ b/chrome/browser/web_applications/external_install_options.cc
 @@ -91,7 +91,8 @@ bool ExternalInstallOptions::operator==(
@@ -88,7 +88,7 @@ index a46cff62fc4d..ddfb7768759d 100644
    root.Set("force_reinstall_for_milestone",
             ConvertOptional(force_reinstall_for_milestone));
 diff --git a/chrome/browser/web_applications/external_install_options.h b/chrome/browser/web_applications/external_install_options.h
-index 35a7a4b8a9cb..f858c39ed52e 100644
+index 35a7a4b8a9..bd10106827 100644
 --- a/chrome/browser/web_applications/external_install_options.h
 +++ b/chrome/browser/web_applications/external_install_options.h
 @@ -78,6 +78,11 @@ struct ExternalInstallOptions {
@@ -104,7 +104,7 @@ index 35a7a4b8a9cb..f858c39ed52e 100644
    // Menu on Linux and Windows and launcher on Chrome OS. If false, we skip
    // adding a shortcut to desktop as well, regardless of the value of
 diff --git a/chrome/browser/web_applications/preinstalled_web_app_manager.cc b/chrome/browser/web_applications/preinstalled_web_app_manager.cc
-index 39496eb23466..4fc6398189e1 100644
+index 86f03307f6..d6ab141fb5 100644
 --- a/chrome/browser/web_applications/preinstalled_web_app_manager.cc
 +++ b/chrome/browser/web_applications/preinstalled_web_app_manager.cc
 @@ -1087,13 +1087,22 @@ void PreinstalledWebAppManager::PostProcessConfigs(
@@ -132,7 +132,7 @@ index 39496eb23466..4fc6398189e1 100644
        app_dirs.emplace_back(options.install_url,
                              GetManifestResourcesDirectoryForApp(
 diff --git a/chrome/browser/web_applications/preinstalled_web_apps/preinstalled_web_apps.cc b/chrome/browser/web_applications/preinstalled_web_apps/preinstalled_web_apps.cc
-index 991e3533fa50..dedca066f48f 100644
+index 0437c4f25c..d5cd371e27 100644
 --- a/chrome/browser/web_applications/preinstalled_web_apps/preinstalled_web_apps.cc
 +++ b/chrome/browser/web_applications/preinstalled_web_apps/preinstalled_web_apps.cc
 @@ -13,6 +13,7 @@
@@ -143,7 +143,7 @@ index 991e3533fa50..dedca066f48f 100644
  #include "base/strings/utf_string_conversions.h"
  #include "base/system/sys_info.h"
  #include "build/branding_buildflags.h"
-@@ -219,6 +220,58 @@ std::vector<ExternalInstallOptions> GetCrosGoogleWebApps() {
+@@ -208,6 +209,58 @@ std::vector<ExternalInstallOptions> GetCrosGoogleWebApps() {
                      "https://gemini.google.com/", u"Gemini", ash::kGeminiAppId);
    gemini.only_use_app_info_factory = true;
    apps.push_back(std::move(gemini));
