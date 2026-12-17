@@ -1,5 +1,5 @@
 diff --git a/ash/public/cpp/bluetooth_config_service.cc b/ash/public/cpp/bluetooth_config_service.cc
-index 958e428a58d0..fa7f85f1dbe1 100644
+index 958e428a58..fa7f85f1db 100644
 --- a/ash/public/cpp/bluetooth_config_service.cc
 +++ b/ash/public/cpp/bluetooth_config_service.cc
 @@ -4,13 +4,33 @@
@@ -37,7 +37,7 @@ index 958e428a58d0..fa7f85f1dbe1 100644
  }
  
 diff --git a/ash/public/cpp/bluetooth_config_service.h b/ash/public/cpp/bluetooth_config_service.h
-index 7c5187937c2d..63bdfa8a1474 100644
+index 7c5187937c..63bdfa8a14 100644
 --- a/ash/public/cpp/bluetooth_config_service.h
 +++ b/ash/public/cpp/bluetooth_config_service.h
 @@ -6,11 +6,21 @@
@@ -63,7 +63,7 @@ index 7c5187937c2d..63bdfa8a1474 100644
  // function as the main entrypoint to the Mojo API.
  //
 diff --git a/chrome/browser/ash/dbus/BUILD.gn b/chrome/browser/ash/dbus/BUILD.gn
-index 1e6394788080..5b919da94855 100644
+index 2c82424dc6..e78d975807 100644
 --- a/chrome/browser/ash/dbus/BUILD.gn
 +++ b/chrome/browser/ash/dbus/BUILD.gn
 @@ -16,6 +16,8 @@ static_library("dbus") {
@@ -75,7 +75,7 @@ index 1e6394788080..5b919da94855 100644
      "chrome_features_service_provider.cc",
      "chrome_features_service_provider.h",
      "component_updater_service_provider.cc",
-@@ -165,6 +167,7 @@ static_library("dbus") {
+@@ -163,6 +165,7 @@ static_library("dbus") {
      "//chromeos/ash/experiences/arc:arc_features",
      "//chromeos/ash/experiences/arc/session",
      "//chromeos/ash/experiences/arc/video",
@@ -83,18 +83,19 @@ index 1e6394788080..5b919da94855 100644
      "//chromeos/ash/services/rollback_network_config/public/mojom",
      "//chromeos/components/mojo_bootstrap",
      "//chromeos/dbus/constants",
-@@ -262,6 +265,7 @@ source_set("unit_tests") {
+@@ -255,6 +258,7 @@ source_set("unit_tests") {
    sources = [
      "arc_crosh_service_provider_unittest.cc",
      "arc_tracing_service_provider_unittest.cc",
 +    "cros_bluetooth_service_unittest.cc",
      "chrome_features_service_provider_unittest.cc",
-     "desktop_notification_service_unittest.cc",
      "dlp_files_policy_service_provider_unittest.cc",
-@@ -313,6 +317,25 @@ source_set("unit_tests") {
+     "encrypted_reporting_service_provider_unittest.cc",
+@@ -346,3 +350,22 @@ source_set("browser_tests") {
+     "//testing/gtest",
    ]
  }
- 
++
 +executable("cros_bluetooth_service_tests") {
 +  testonly = true
 +
@@ -113,13 +114,9 @@ index 1e6394788080..5b919da94855 100644
 +    "//testing/gtest",
 +  ]
 +}
-+
- executable("desktop_notification_service_tests") {
-   testonly = true
- 
 diff --git a/chrome/browser/ash/dbus/cros_bluetooth_service.cc b/chrome/browser/ash/dbus/cros_bluetooth_service.cc
 new file mode 100644
-index 000000000000..cee17193dfef
+index 0000000000..af5d462562
 --- /dev/null
 +++ b/chrome/browser/ash/dbus/cros_bluetooth_service.cc
 @@ -0,0 +1,960 @@
@@ -1085,7 +1082,7 @@ index 000000000000..cee17193dfef
 +}  // namespace ash
 diff --git a/chrome/browser/ash/dbus/cros_bluetooth_service.h b/chrome/browser/ash/dbus/cros_bluetooth_service.h
 new file mode 100644
-index 000000000000..8ddb6b04756b
+index 0000000000..dbb3e4ca62
 --- /dev/null
 +++ b/chrome/browser/ash/dbus/cros_bluetooth_service.h
 @@ -0,0 +1,211 @@
@@ -1302,7 +1299,7 @@ index 000000000000..8ddb6b04756b
 +#endif  // CHROME_BROWSER_ASH_DBUS_CROS_BLUETOOTH_SERVICE_H_
 diff --git a/chrome/browser/ash/dbus/cros_bluetooth_service_unittest.cc b/chrome/browser/ash/dbus/cros_bluetooth_service_unittest.cc
 new file mode 100644
-index 000000000000..71af2a5d7181
+index 0000000000..e96622fe85
 --- /dev/null
 +++ b/chrome/browser/ash/dbus/cros_bluetooth_service_unittest.cc
 @@ -0,0 +1,189 @@
@@ -1496,7 +1493,7 @@ index 000000000000..71af2a5d7181
 +
 +}  // namespace ash
 diff --git a/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc b/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
-index 0b9ebdaf5996..716e19fe91d3 100644
+index 2785cd0b08..0624639913 100644
 --- a/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
 +++ b/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
 @@ -18,6 +18,7 @@
@@ -1507,7 +1504,7 @@ index 0b9ebdaf5996..716e19fe91d3 100644
  #include "ash/public/cpp/event_rewriter_controller.h"
  #include "ash/public/cpp/keyboard/keyboard_controller.h"
  #include "ash/public/cpp/session/session_controller.h"
-@@ -87,6 +88,7 @@
+@@ -89,6 +90,7 @@
  #include "chrome/browser/ash/dbus/arc_crosh_service_provider.h"
  #include "chrome/browser/ash/dbus/arc_tracing_service_provider.h"
  #include "chrome/browser/ash/dbus/ash_dbus_helper.h"
@@ -1515,10 +1512,11 @@ index 0b9ebdaf5996..716e19fe91d3 100644
  #include "chrome/browser/ash/dbus/chrome_features_service_provider.h"
  #include "chrome/browser/ash/dbus/component_updater_service_provider.h"
  #include "chrome/browser/ash/dbus/cryptohome_key_delegate_service_provider.h"
-@@ -423,6 +425,15 @@ class DBusServices {
+@@ -419,6 +421,17 @@ class DBusServices {
+         CrosDBusService::CreateServiceProviderList(
              std::make_unique<ScreenLockServiceProvider>()));
  
-     if (!base::SysInfo::IsRunningOnChromeOS()) {
++    if (!base::SysInfo::IsRunningOnChromeOS()) {
 +      // Cros compatibility: Ash already binds every Bluetooth surface
 +      // through CrosBluetoothConfig. Replace that service at its public seam
 +      // so quick settings and Settings share one view of the host adapter.
@@ -1527,11 +1525,12 @@ index 0b9ebdaf5996..716e19fe91d3 100644
 +      SetBluetoothConfigServiceBinderForGenericLinux(base::BindRepeating(
 +          &CrosBluetoothService::BindReceiver,
 +          base::Unretained(cros_bluetooth_service_.get())));
++    }
 +
-       // Cros compatibility: Linux applications send notifications on the
-       // user's session bus. Keep that unprivileged connection separate from
-       // the system services above, then translate requests into Ash state.
-@@ -621,6 +632,8 @@ class DBusServices {
+     virtual_file_request_service_ = CrosDBusService::Create(
+         system_bus, chromeos::kVirtualFileRequestServiceName,
+         dbus::ObjectPath(chromeos::kVirtualFileRequestServicePath),
+@@ -610,6 +623,8 @@ class DBusServices {
    DBusServices& operator=(const DBusServices&) = delete;
  
    ~DBusServices() {
@@ -1540,20 +1539,20 @@ index 0b9ebdaf5996..716e19fe91d3 100644
      rollback_network_config::Shutdown();
      chromeos::sensors::SensorHalDispatcher::Shutdown();
      NetworkHandler::Shutdown();
-@@ -659,6 +672,8 @@ class DBusServices {
+@@ -648,6 +663,8 @@ class DBusServices {
  
    void PreAshShutdown() {
      // Services depending on ash should be released here.
 +    SetBluetoothConfigServiceBinderForGenericLinux({});
 +    cros_bluetooth_service_.reset();
-     desktop_notification_service_host_.reset();
      machine_learning_decision_service_.reset();
    }
-@@ -668,6 +683,7 @@ class DBusServices {
+ 
+@@ -656,6 +673,7 @@ class DBusServices {
    std::unique_ptr<CrosDBusService> kiosk_info_service_;
    std::unique_ptr<CrosDBusService> printers_service_;
    std::unique_ptr<CrosDBusService> screen_lock_service_;
 +  std::unique_ptr<CrosBluetoothService> cros_bluetooth_service_;
-   std::unique_ptr<DesktopNotificationServiceHost>
-       desktop_notification_service_host_;
    std::unique_ptr<CrosDBusService> virtual_file_request_service_;
+   std::unique_ptr<CrosDBusService> component_updater_service_;
+   std::unique_ptr<CrosDBusService> chrome_features_service_;
