@@ -1,179 +1,5 @@
-diff --git a/chrome/browser/apps/app_service/publishers/crostini_apps.cc b/chrome/browser/apps/app_service/publishers/crostini_apps.cc
-index 4e388a0384e4..97bc6d4b43dd 100644
---- a/chrome/browser/apps/app_service/publishers/crostini_apps.cc
-+++ b/chrome/browser/apps/app_service/publishers/crostini_apps.cc
-@@ -4,6 +4,7 @@
- 
- #include "chrome/browser/apps/app_service/publishers/crostini_apps.h"
- 
-+#include <algorithm>
- #include <map>
- #include <memory>
- #include <optional>
-@@ -18,12 +19,14 @@
- #include "base/files/file_enumerator.h"
- #include "base/files/file_path.h"
- #include "base/files/file_util.h"
-+#include "base/json/json_reader.h"
- #include "base/process/launch.h"
- #include "base/strings/string_number_conversions.h"
- #include "base/strings/string_split.h"
- #include "base/strings/string_util.h"
- #include "base/system/sys_info.h"
- #include "base/task/thread_pool.h"
-+#include "base/threading/platform_thread.h"
- #include "base/time/time.h"
- #include "chrome/browser/apps/app_service/app_service_proxy.h"
- #include "chrome/browser/apps/app_service/menu_util.h"
-@@ -507,6 +510,67 @@ bool IsCrosHostRegistration(
-          registration.ContainerName() == kCrosHostContainerName;
- }
- 
-+bool IsCrosProtectedPackage(std::string_view package_name) {
-+  static constexpr std::string_view kProtectedPackages[] = {
-+      "cros", "cros-full",    "cros-host-bridge",
-+      "base",   "bash",           "cros-shell",
-+      "dbus",   "filesystem",     "glibc",
-+      "linux",  "networkmanager", "pacman",
-+      "polkit", "systemd",        "weston",
-+  };
-+  return std::ranges::contains(kProtectedPackages, package_name);
-+}
-+
-+bool RunCrosPacmanUninstall(const std::string& package_name) {
-+  base::CommandLine uninstall(base::FilePath("/usr/bin/cros-hostctl"));
-+  uninstall.AppendArg("pacman");
-+  uninstall.AppendArg("uninstall");
-+  uninstall.AppendArg(package_name);
-+
-+  std::string output;
-+  int exit_code = 1;
-+  if (!base::GetAppOutputWithExitCode(uninstall, &output, &exit_code) ||
-+      exit_code != 0) {
-+    return false;
-+  }
-+  std::optional<base::Value> response =
-+      base::JSONReader::Read(output, base::JSON_PARSE_RFC);
-+  const base::DictValue* data = response && response->is_dict()
-+                                    ? response->GetDict().FindDict("data")
-+                                    : nullptr;
-+  const std::string* job_id = data ? data->FindString("job_id") : nullptr;
-+  if (!job_id) {
-+    return false;
-+  }
-+
-+  // Cros compatibility: package jobs are asynchronous and serialized by the
-+  // host bridge. Wait off the UI thread so the app registry is refreshed only
-+  // after pacman has committed its transaction.
-+  for (int attempt = 0; attempt < 900; ++attempt) {
-+    base::PlatformThread::Sleep(base::Seconds(1));
-+    base::CommandLine query(base::FilePath("/usr/bin/cros-hostctl"));
-+    query.AppendArg("pacman");
-+    query.AppendArg("job");
-+    query.AppendArg(*job_id);
-+    output.clear();
-+    exit_code = 1;
-+    if (!base::GetAppOutputWithExitCode(query, &output, &exit_code) ||
-+        exit_code != 0) {
-+      continue;
-+    }
-+    response = base::JSONReader::Read(output, base::JSON_PARSE_RFC);
-+    data = response && response->is_dict()
-+               ? response->GetDict().FindDict("data")
-+               : nullptr;
-+    const std::string* state = data ? data->FindString("state") : nullptr;
-+    if (!state || *state == "running") {
-+      continue;
-+    }
-+    return *state == "succeeded";
-+  }
-+  return false;
-+}
-+
- std::vector<CrosHostDesktopApp> ScanCrosHostDesktopApps() {
-   std::vector<base::FilePath> dirs;
-   auto environment = base::Environment::Create();
-@@ -706,6 +770,11 @@ void CrostiniApps::GetMenuModel(const std::string& app_id,
-   }
- 
-   if (is_cros_host_app) {
-+    const auto app = cros_host_apps_.find(app_id);
-+    if (app != cros_host_apps_.end() && !app->second.package_name.empty() &&
-+        !IsCrosProtectedPackage(app->second.package_name)) {
-+      AddCommandItem(ash::UNINSTALL, IDS_APP_LIST_UNINSTALL_ITEM, menu_items);
-+    }
-     AddCommandItem(ash::SHOW_APP_INFO, IDS_APP_CONTEXT_MENU_SHOW_INFO,
-                    menu_items);
-   }
-@@ -730,7 +799,10 @@ void CrostiniApps::CreateAppOverrides(
-   app->window_mode = WindowMode::kWindow;
-   app->allow_window_mode_selection = false;
-   app->resize_locked = false;
--  app->allow_uninstall = false;
-+  app->allow_uninstall =
-+      host_app != cros_host_apps_.end() &&
-+      !host_app->second.package_name.empty() &&
-+      !IsCrosProtectedPackage(host_app->second.package_name);
-   app->SetExtraField("cros_host_app", true);
- 
-   if (host_app == cros_host_apps_.end()) {
-@@ -862,4 +934,31 @@ bool CrostiniApps::LaunchCrosHostApp(const std::string& app_id) {
-   return true;
- }
- 
-+void CrostiniApps::Uninstall(const std::string& app_id,
-+                             UninstallSource uninstall_source,
-+                             bool clear_site_data,
-+                             bool report_abuse) {
-+  const auto app = cros_host_apps_.find(app_id);
-+  if (app == cros_host_apps_.end() || app->second.package_name.empty() ||
-+      IsCrosProtectedPackage(app->second.package_name)) {
-+    AppPublisher::Uninstall(app_id, uninstall_source, clear_site_data,
-+                            report_abuse);
-+    return;
-+  }
-+
-+  base::ThreadPool::PostTaskAndReplyWithResult(
-+      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
-+      base::BindOnce(&RunCrosPacmanUninstall, app->second.package_name),
-+      base::BindOnce(&CrostiniApps::OnCrosPackageUninstalled,
-+                     weak_ptr_factory_.GetWeakPtr()));
-+}
-+
-+void CrostiniApps::OnCrosPackageUninstalled(bool success) {
-+  if (!success) {
-+    LOG(ERROR) << "Cros host package uninstall failed";
-+    return;
-+  }
-+  RefreshCrosHostApps();
-+}
-+
- }  // namespace apps
-diff --git a/chrome/browser/apps/app_service/publishers/crostini_apps.h b/chrome/browser/apps/app_service/publishers/crostini_apps.h
-index 75182df1d233..a544a090f315 100644
---- a/chrome/browser/apps/app_service/publishers/crostini_apps.h
-+++ b/chrome/browser/apps/app_service/publishers/crostini_apps.h
-@@ -72,6 +72,10 @@ class CrostiniApps : public GuestOSApps {
-                     MenuType menu_type,
-                     int64_t display_id,
-                     base::OnceCallback<void(MenuItems)> callback) override;
-+  void Uninstall(const std::string& app_id,
-+                 UninstallSource uninstall_source,
-+                 bool clear_site_data,
-+                 bool report_abuse) override;
- 
-   void CreateAppOverrides(
-       const guest_os::GuestOsRegistryService::Registration& registration,
-@@ -81,6 +85,7 @@ class CrostiniApps : public GuestOSApps {
-   void OnCrosHostAppsScanned(std::vector<CrosHostDesktopApp> apps);
-   void OnCrosHostIconInstalled(bool success);
-   bool LaunchCrosHostApp(const std::string& app_id);
-+  void OnCrosPackageUninstalled(bool success);
- 
-   std::map<std::string, std::string> cros_host_execs_;
-   std::map<std::string, CrosHostDesktopApp> cros_host_apps_;
 diff --git a/chrome/browser/ash/dbus/ash_dbus_helper.cc b/chrome/browser/ash/dbus/ash_dbus_helper.cc
-index 65ce1c51a7e1..d809ff8016a3 100644
+index 9bfe80fcd9..e9f95131e7 100644
 --- a/chrome/browser/ash/dbus/ash_dbus_helper.cc
 +++ b/chrome/browser/ash/dbus/ash_dbus_helper.cc
 @@ -167,6 +167,10 @@ void ShutdownCrosBluezSystemBus() {
@@ -188,7 +14,7 @@ index 65ce1c51a7e1..d809ff8016a3 100644
  
  // static
 diff --git a/chrome/browser/ash/dbus/ash_dbus_helper.h b/chrome/browser/ash/dbus/ash_dbus_helper.h
-index 1c328904f643..51e8e0ba579c 100644
+index 1c328904f6..6adf2e76d1 100644
 --- a/chrome/browser/ash/dbus/ash_dbus_helper.h
 +++ b/chrome/browser/ash/dbus/ash_dbus_helper.h
 @@ -5,6 +5,10 @@
@@ -215,10 +41,10 @@ index 1c328904f643..51e8e0ba579c 100644
  
  #endif  // CHROME_BROWSER_ASH_DBUS_ASH_DBUS_HELPER_H_
 diff --git a/chrome/browser/ash/extensions/file_manager/private_api_mount.cc b/chrome/browser/ash/extensions/file_manager/private_api_mount.cc
-index 985185874ae3..3b0628572d82 100644
+index 7216b1d2c3..f356e75467 100644
 --- a/chrome/browser/ash/extensions/file_manager/private_api_mount.cc
 +++ b/chrome/browser/ash/extensions/file_manager/private_api_mount.cc
-@@ -224,6 +224,12 @@ ExtensionFunction::ResponseAction FileManagerPrivateRemoveMountFunction::Run() {
+@@ -222,6 +222,12 @@ ExtensionFunction::ResponseAction FileManagerPrivateRemoveMountFunction::Run() {
  
    switch (volume->type()) {
      case file_manager::VOLUME_TYPE_REMOVABLE_DISK_PARTITION:
@@ -232,7 +58,7 @@ index 985185874ae3..3b0628572d82 100644
        DiskMountManager::GetInstance()->UnmountPath(
            volume->mount_path().value(),
 diff --git a/chrome/browser/ash/file_manager/virtual_file_tasks.cc b/chrome/browser/ash/file_manager/virtual_file_tasks.cc
-index 8cf393649f51..a5a7cec803ad 100644
+index 8cf393649f..a5a7cec803 100644
 --- a/chrome/browser/ash/file_manager/virtual_file_tasks.cc
 +++ b/chrome/browser/ash/file_manager/virtual_file_tasks.cc
 @@ -17,6 +17,7 @@
@@ -252,7 +78,7 @@ index 8cf393649f51..a5a7cec803ad 100644
            new DocsUploadVirtualTask(),
            new SheetsUploadVirtualTask(),
 diff --git a/chrome/browser/ash/file_manager/virtual_tasks/BUILD.gn b/chrome/browser/ash/file_manager/virtual_tasks/BUILD.gn
-index de389c595440..ce8f40826270 100644
+index eb1b033245..883d22eb6f 100644
 --- a/chrome/browser/ash/file_manager/virtual_tasks/BUILD.gn
 +++ b/chrome/browser/ash/file_manager/virtual_tasks/BUILD.gn
 @@ -15,6 +15,8 @@ static_library("virtual_tasks") {
@@ -265,7 +91,7 @@ index de389c595440..ce8f40826270 100644
  
    deps = [
 diff --git a/chrome/browser/ash/file_manager/virtual_tasks/id_constants.h b/chrome/browser/ash/file_manager/virtual_tasks/id_constants.h
-index e4020a50c603..c651152c60aa 100644
+index e4020a50c6..c651152c60 100644
 --- a/chrome/browser/ash/file_manager/virtual_tasks/id_constants.h
 +++ b/chrome/browser/ash/file_manager/virtual_tasks/id_constants.h
 @@ -12,6 +12,8 @@ inline constexpr char kActionIdInstallIsolatedWebApp[] =
@@ -279,7 +105,7 @@ index e4020a50c603..c651152c60aa 100644
  #endif  // CHROME_BROWSER_ASH_FILE_MANAGER_VIRTUAL_TASKS_ID_CONSTANTS_H_
 diff --git a/chrome/browser/ash/file_manager/virtual_tasks/open_linux_virtual_task.cc b/chrome/browser/ash/file_manager/virtual_tasks/open_linux_virtual_task.cc
 new file mode 100644
-index 000000000000..a6d6dfe2ec15
+index 0000000000..adbdc96d9e
 --- /dev/null
 +++ b/chrome/browser/ash/file_manager/virtual_tasks/open_linux_virtual_task.cc
 @@ -0,0 +1,97 @@
@@ -382,7 +208,7 @@ index 000000000000..a6d6dfe2ec15
 +}  // namespace file_manager::file_tasks
 diff --git a/chrome/browser/ash/file_manager/virtual_tasks/open_linux_virtual_task.h b/chrome/browser/ash/file_manager/virtual_tasks/open_linux_virtual_task.h
 new file mode 100644
-index 000000000000..dab99b9f04c0
+index 0000000000..dab99b9f04
 --- /dev/null
 +++ b/chrome/browser/ash/file_manager/virtual_tasks/open_linux_virtual_task.h
 @@ -0,0 +1,33 @@
@@ -420,10 +246,10 @@ index 000000000000..dab99b9f04c0
 +
 +#endif  // CHROME_BROWSER_ASH_FILE_MANAGER_VIRTUAL_TASKS_OPEN_LINUX_VIRTUAL_TASK_H_
 diff --git a/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc b/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
-index 50cd156e84e8..bc362a1a2599 100644
+index 3d359efcfb..2785cd0b08 100644
 --- a/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
 +++ b/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
-@@ -574,7 +574,14 @@ class DBusServices {
+@@ -572,7 +572,14 @@ class DBusServices {
      TPMTokenLoader::Initialize();
      NetworkCertLoader::Initialize();
  
@@ -440,7 +266,7 @@ index 50cd156e84e8..bc362a1a2599 100644
      WifiP2PController::Initialize();
      NetworkHandler::Initialize();
 diff --git a/chromeos/ash/components/disks/disk.cc b/chromeos/ash/components/disks/disk.cc
-index e00dc5d335d8..1d6c3efb143e 100644
+index e00dc5d335..1d6c3efb14 100644
 --- a/chromeos/ash/components/disks/disk.cc
 +++ b/chromeos/ash/components/disks/disk.cc
 @@ -56,8 +56,9 @@ Disk::~Disk() = default;
@@ -467,7 +293,7 @@ index e00dc5d335d8..1d6c3efb143e 100644
      const std::string& file_system_type) {
    disk_->file_system_type_ = file_system_type;
 diff --git a/chromeos/ash/components/disks/disk.h b/chromeos/ash/components/disks/disk.h
-index 0e3d71071940..dce4f52e268a 100644
+index 0e3d710719..dce4f52e26 100644
 --- a/chromeos/ash/components/disks/disk.h
 +++ b/chromeos/ash/components/disks/disk.h
 @@ -207,6 +207,7 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_DISKS) Disk::Builder {
@@ -479,7 +305,7 @@ index 0e3d71071940..dce4f52e268a 100644
    Builder& SetBaseMountPath(const std::string& base_mount_path);
    Builder& SetIsMounted(bool is_mounted);
 diff --git a/chromeos/ash/components/disks/disk_mount_manager.cc b/chromeos/ash/components/disks/disk_mount_manager.cc
-index 6faa9a2e00a6..c1fc21dbfd67 100644
+index 6faa9a2e00..d24fdff274 100644
 --- a/chromeos/ash/components/disks/disk_mount_manager.cc
 +++ b/chromeos/ash/components/disks/disk_mount_manager.cc
 @@ -9,8 +9,10 @@
@@ -1148,7 +974,7 @@ index 6faa9a2e00a6..c1fc21dbfd67 100644
  void DiskMountManager::InitializeForTesting(
      DiskMountManager* disk_mount_manager) {
 diff --git a/chromeos/ash/components/disks/disk_mount_manager.h b/chromeos/ash/components/disks/disk_mount_manager.h
-index 49348d8ca74c..e72d8e8974ca 100644
+index 49348d8ca7..f96c2db7a0 100644
 --- a/chromeos/ash/components/disks/disk_mount_manager.h
 +++ b/chromeos/ash/components/disks/disk_mount_manager.h
 @@ -18,6 +18,10 @@
