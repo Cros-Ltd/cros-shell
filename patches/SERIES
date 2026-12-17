@@ -40,6 +40,7 @@ aurade/0027-display-scaling-settings.patch
 aurade/0028-runtime-resources-linux.patch
 aurade/0030-accessibility-linux-tts.patch
 aurade/0031-input-display-wayland-lifecycle.patch
+cros/0015-files-package-install-task.patch
 aurade/0032-desktop-host-bridge-integration.patch
 aurade/0034-runtime-and-ui-followups.patch
 aurade/0036-local-account-action-guard.patch

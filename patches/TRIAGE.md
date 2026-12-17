@@ -244,10 +244,13 @@ Perguntas abertas ao autor:
 ## TODO cros/ — trabalho posterior (lote rebase + Tasks 5–6)
 
 Feito neste lote: `cros/0004` + `cros/0010` (neutros de NEO 0004/0010).
+Feito no lote R1: `cros/0015` (neutro de AUR 0015): task de instalação de
+pacotes via backend plugável (`/usr/bin/cros-system-helper`, override por
+`CROS_SYSTEM_HELPER`; extensões `.deb .rpm .pkg.tar.zst .pkg.tar.xz`;
+título "Install package"; sem helper = no-op). Pré-requisito de
+`aurade/0032` (posição em SERIES: logo antes de 0032). Depende do
+system-helper (Task 5) para a instalação real.
 Falta escrever (originais AuraDE entre parênteses):
-
-- `cros/0015` (AUR 0015): instalar pacotes via backend plugável (hoje só
-  `.pkg.tar.*`); depende do system-helper (Task 5).
 - `cros/0024` (AUR 0024): power via logind D-Bus (hoje chama systemctl).
 - `cros/0033` (AUR 0033): `org.cros.HostBridge.Packages` → NotSupported (stub MVP).
 - `cros/0035` (AUR 0035): paleta/tipo Cros (`font_family_cros_*`).

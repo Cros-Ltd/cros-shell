@@ -1,0 +1,248 @@
+diff --git a/chrome/browser/ash/file_manager/virtual_file_tasks.cc b/chrome/browser/ash/file_manager/virtual_file_tasks.cc
+index 34b11dc4a2..8cf393649f 100644
+--- a/chrome/browser/ash/file_manager/virtual_file_tasks.cc
++++ b/chrome/browser/ash/file_manager/virtual_file_tasks.cc
+@@ -15,6 +15,7 @@
+ #include "chrome/browser/ash/file_manager/file_tasks.h"
+ #include "chrome/browser/ash/file_manager/virtual_tasks/drive_upload_virtual_task.h"
+ #include "chrome/browser/ash/file_manager/virtual_tasks/install_isolated_web_app_virtual_task.h"
++#include "chrome/browser/ash/file_manager/virtual_tasks/install_package_virtual_task.h"
+ #include "chrome/browser/ash/file_manager/virtual_tasks/ms365_virtual_task.h"
+ #include "chromeos/ash/components/file_manager/app_id.h"
+ #include "components/services/app_service/public/cpp/intent_util.h"
+@@ -29,6 +30,7 @@ const std::vector<VirtualTask*>& GetVirtualTasks() {
+   static const base::NoDestructor<std::vector<VirtualTask*>> virtual_tasks(
+       std::initializer_list<VirtualTask*>({
+           new InstallIsolatedWebAppVirtualTask(),
++          new InstallPackageVirtualTask(),
+           new Ms365VirtualTask(),
+           new DocsUploadVirtualTask(),
+           new SheetsUploadVirtualTask(),
+diff --git a/chrome/browser/ash/file_manager/virtual_tasks/BUILD.gn b/chrome/browser/ash/file_manager/virtual_tasks/BUILD.gn
+index 5211a17c9c..eb1b033245 100644
+--- a/chrome/browser/ash/file_manager/virtual_tasks/BUILD.gn
++++ b/chrome/browser/ash/file_manager/virtual_tasks/BUILD.gn
+@@ -11,6 +11,8 @@ static_library("virtual_tasks") {
+     "id_constants.h",
+     "install_isolated_web_app_virtual_task.cc",
+     "install_isolated_web_app_virtual_task.h",
++    "install_package_virtual_task.cc",
++    "install_package_virtual_task.h",
+     "ms365_virtual_task.cc",
+     "ms365_virtual_task.h",
+   ]
+diff --git a/chrome/browser/ash/file_manager/virtual_tasks/id_constants.h b/chrome/browser/ash/file_manager/virtual_tasks/id_constants.h
+index d6a8b7a844..e4020a50c6 100644
+--- a/chrome/browser/ash/file_manager/virtual_tasks/id_constants.h
++++ b/chrome/browser/ash/file_manager/virtual_tasks/id_constants.h
+@@ -10,6 +10,8 @@ namespace file_manager::file_tasks {
+ inline constexpr char kActionIdInstallIsolatedWebApp[] =
+     "install-isolated-web-app";
+ 
++inline constexpr char kActionIdInstallPackage[] = "install-package";
++
+ }  // namespace file_manager::file_tasks
+ 
+ #endif  // CHROME_BROWSER_ASH_FILE_MANAGER_VIRTUAL_TASKS_ID_CONSTANTS_H_
+diff --git a/chrome/browser/ash/file_manager/virtual_tasks/install_package_virtual_task.cc b/chrome/browser/ash/file_manager/virtual_tasks/install_package_virtual_task.cc
+new file mode 100644
+index 0000000000..05f6cd9c07
+--- /dev/null
++++ b/chrome/browser/ash/file_manager/virtual_tasks/install_package_virtual_task.cc
+@@ -0,0 +1,135 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "chrome/browser/ash/file_manager/virtual_tasks/install_package_virtual_task.h"
++
++#include <array>
++#include <string>
++#include <vector>
++
++#include "ash/webui/file_manager/url_constants.h"
++#include "base/environment.h"
++#include "base/files/file_util.h"
++#include "base/functional/bind.h"
++#include "base/process/launch.h"
++#include "base/strings/strcat.h"
++#include "base/strings/string_util.h"
++#include "base/system/sys_info.h"
++#include "base/task/thread_pool.h"
++#include "chrome/browser/ash/file_manager/file_tasks.h"
++#include "chrome/browser/ash/file_manager/virtual_tasks/id_constants.h"
++#include "chrome/browser/profiles/profile.h"
++#include "extensions/browser/entry_info.h"
++#include "storage/browser/file_system/file_system_url.h"
++#include "url/gurl.h"
++
++namespace file_manager::file_tasks {
++
++namespace {
++
++// Default Cros system helper backend. Overridable for tests and distros
++// that ship the helper elsewhere.
++constexpr char kCrosSystemHelperPath[] = "/usr/bin/cros-system-helper";
++constexpr char kCrosSystemHelperEnv[] = "CROS_SYSTEM_HELPER";
++
++// Package extensions matched by the Files app. Compound extensions must come
++// first so ".pkg.tar.zst" matches before any shorter suffix. The helper
++// backend decides what each distro actually supports.
++constexpr std::array<const char*, 4> kPackageExtensions = {
++    ".pkg.tar.zst", ".pkg.tar.xz", ".deb", ".rpm"};
++
++base::FilePath GetSystemHelperPath() {
++  if (auto env = base::Environment::Create()) {
++    std::string override;
++    if (env->GetVar(kCrosSystemHelperEnv, &override) && !override.empty()) {
++      return base::FilePath(override);
++    }
++  }
++  return base::FilePath(kCrosSystemHelperPath);
++}
++
++bool IsSupportedPackage(const base::FilePath& path) {
++  const std::string name = path.value();
++  for (const char* extension : kPackageExtensions) {
++    if (base::EndsWith(name, extension, base::CompareCase::INSENSITIVE_ASCII)) {
++      return true;
++    }
++  }
++  return false;
++}
++
++// Runs the package install helper on the thread pool (fire-and-forget).
++// Missing helper backends are a no-op: Task 5 ships cros-system-helper, and
++// distros without one simply get no install action.
++void RunPackageInstall(const base::FilePath& path) {
++  const base::FilePath helper = GetSystemHelperPath();
++  if (!base::PathExists(helper)) {
++    return;
++  }
++  base::LaunchOptions options;
++  base::LaunchProcess({"pkexec", helper.value(), "install-package",
++                       path.value()},
++                      options);
++}
++
++}  // namespace
++
++InstallPackageVirtualTask::InstallPackageVirtualTask() = default;
++
++bool InstallPackageVirtualTask::IsEnabled(Profile* profile) const {
++  return !base::SysInfo::IsRunningOnChromeOS();
++}
++
++std::string InstallPackageVirtualTask::id() const {
++  return base::StrCat({ash::file_manager::kChromeUIFileManagerURL, "?",
++                       kActionIdInstallPackage});
++}
++
++std::string InstallPackageVirtualTask::title() const {
++  return "Install package";
++}
++
++GURL InstallPackageVirtualTask::icon_url() const {
++  return GURL();
++}
++
++bool InstallPackageVirtualTask::IsDlpBlocked(
++    const std::vector<std::string>& dlp_source_urls) const {
++  return false;
++}
++
++bool InstallPackageVirtualTask::Matches(
++    const std::vector<extensions::EntryInfo>& entries,
++    const std::vector<GURL>& file_urls) const {
++  if (entries.empty()) {
++    return false;
++  }
++  for (const auto& entry : entries) {
++    if (!IsSupportedPackage(entry.path)) {
++      return false;
++    }
++  }
++  return true;
++}
++
++bool InstallPackageVirtualTask::Execute(
++    Profile* profile,
++    const TaskDescriptor& task,
++    const std::vector<storage::FileSystemURL>& file_urls) const {
++  if (file_urls.empty()) {
++    return false;
++  }
++  for (const auto& file_url : file_urls) {
++    const base::FilePath path = file_url.path();
++    if (!IsSupportedPackage(path)) {
++      continue;
++    }
++    base::ThreadPool::PostTask(
++        FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
++        base::BindOnce(&RunPackageInstall, path));
++  }
++  return true;
++}
++
++}  // namespace file_manager::file_tasks
+diff --git a/chrome/browser/ash/file_manager/virtual_tasks/install_package_virtual_task.h b/chrome/browser/ash/file_manager/virtual_tasks/install_package_virtual_task.h
+new file mode 100644
+index 0000000000..e5c9e4e422
+--- /dev/null
++++ b/chrome/browser/ash/file_manager/virtual_tasks/install_package_virtual_task.h
+@@ -0,0 +1,55 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef CHROME_BROWSER_ASH_FILE_MANAGER_VIRTUAL_TASKS_INSTALL_PACKAGE_VIRTUAL_TASK_H_
++#define CHROME_BROWSER_ASH_FILE_MANAGER_VIRTUAL_TASKS_INSTALL_PACKAGE_VIRTUAL_TASK_H_
++
++#include <string>
++#include <vector>
++
++#include "chrome/browser/ash/file_manager/virtual_file_tasks.h"
++
++class GURL;
++class Profile;
++
++namespace storage {
++class FileSystemURL;
++}  // namespace storage
++
++namespace file_manager::file_tasks {
++
++struct TaskDescriptor;
++
++// A task to install native Linux package files through the distro-provided
++// cros-system-helper backend (Task 5). The backend is pluggable: the Files
++// app only matches well-known package extensions and delegates the install
++// to the helper, which implements per-distro handling. Enabled only on
++// linux-chromeos builds (non-ChromeOS hardware).
++class InstallPackageVirtualTask : public VirtualTask {
++ public:
++  InstallPackageVirtualTask();
++
++  bool IsEnabled(Profile* profile) const override;
++
++  std::string id() const override;
++
++  std::string title() const override;
++
++  GURL icon_url() const override;
++
++  bool IsDlpBlocked(
++      const std::vector<std::string>& dlp_source_urls) const override;
++
++  bool Execute(
++      Profile* profile,
++      const TaskDescriptor& task,
++      const std::vector<storage::FileSystemURL>& file_urls) const override;
++
++  bool Matches(const std::vector<extensions::EntryInfo>& entries,
++               const std::vector<GURL>& file_urls) const override;
++};
++
++}  // namespace file_manager::file_tasks
++
++#endif  // CHROME_BROWSER_ASH_FILE_MANAGER_VIRTUAL_TASKS_INSTALL_PACKAGE_VIRTUAL_TASK_H_
