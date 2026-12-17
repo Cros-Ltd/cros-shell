@@ -1,9 +1,9 @@
 diff --git a/ui/file_manager/file_manager/foreground/css/file_manager.css b/ui/file_manager/file_manager/foreground/css/file_manager.css
-index c16d8ad8be8e..3d8136153c1a 100644
+index 7eaf2220a0..241d86da74 100644
 --- a/ui/file_manager/file_manager/foreground/css/file_manager.css
 +++ b/ui/file_manager/file_manager/foreground/css/file_manager.css
-@@ -2290,3 +2290,49 @@ body {
-     --cros-sys-ripple_primary: color-mix(in srgb, #d1bcff 12%, transparent);
+@@ -2289,3 +2289,49 @@ body {
+     --cros-sys-ripple_primary: rgba(76,141,246,0.32);
    }
  }
 +
@@ -53,7 +53,7 @@ index c16d8ad8be8e..3d8136153c1a 100644
 +  text-align: end;
 +}
 diff --git a/ui/file_manager/file_manager/foreground/js/toolbar_controller.ts b/ui/file_manager/file_manager/foreground/js/toolbar_controller.ts
-index 680284f60427..d2ad199ccdbd 100644
+index 523b845aec..752b859a29 100644
 --- a/ui/file_manager/file_manager/foreground/js/toolbar_controller.ts
 +++ b/ui/file_manager/file_manager/foreground/js/toolbar_controller.ts
 @@ -66,6 +66,14 @@ export class ToolbarController {
@@ -116,7 +116,7 @@ index 680284f60427..d2ad199ccdbd 100644
  
    /**
 diff --git a/ui/file_manager/file_manager/main.html b/ui/file_manager/file_manager/main.html
-index 41514a4024e0..937f7162ae72 100644
+index f16083a027..18d5b3ba7f 100644
 --- a/ui/file_manager/file_manager/main.html
 +++ b/ui/file_manager/file_manager/main.html
 @@ -475,6 +475,10 @@ found in the LICENSE file.
