@@ -1,5 +1,5 @@
 diff --git a/ash/ambient/backdrop/ambient_backend_controller_impl.cc b/ash/ambient/backdrop/ambient_backend_controller_impl.cc
-index 10452eda922c..94331d7963a2 100644
+index 08a6ede528..103e7b5e9a 100644
 --- a/ash/ambient/backdrop/ambient_backend_controller_impl.cc
 +++ b/ash/ambient/backdrop/ambient_backend_controller_impl.cc
 @@ -29,12 +29,16 @@
@@ -108,7 +108,7 @@ index 10452eda922c..94331d7963a2 100644
  std::unique_ptr<network::ResourceRequest> CreateResourceRequest(
      const BackdropClientConfig::Request& request) {
    auto resource_request = std::make_unique<network::ResourceRequest>();
-@@ -391,6 +470,16 @@ void AmbientBackendControllerImpl::FetchScreenUpdateInfo(
+@@ -388,6 +467,16 @@ void AmbientBackendControllerImpl::FetchScreenUpdateInfo(
      bool show_pair_personal_portraits,
      const gfx::Size& screen_size,
      OnScreenUpdateInfoFetchedCallback callback) {
@@ -125,7 +125,7 @@ index 10452eda922c..94331d7963a2 100644
    Shell::Get()->ambient_controller()->RequestAccessToken(base::BindOnce(
        &AmbientBackendControllerImpl::FetchScreenUpdateInfoInternal,
        weak_factory_.GetWeakPtr(), num_topics, show_pair_personal_portraits,
-@@ -400,6 +489,16 @@ void AmbientBackendControllerImpl::FetchScreenUpdateInfo(
+@@ -397,6 +486,16 @@ void AmbientBackendControllerImpl::FetchScreenUpdateInfo(
  void AmbientBackendControllerImpl::FetchPreviewImages(
      const gfx::Size& preview_size,
      OnPreviewImagesFetchedCallback callback) {
@@ -142,7 +142,7 @@ index 10452eda922c..94331d7963a2 100644
    constexpr int num_topics = kMaxPreviewImages;
    OnScreenUpdateInfoFetchedCallback combined_callback =
        base::BindOnce(&ToPreviewUrls).Then(std::move(callback));
-@@ -418,6 +517,18 @@ void AmbientBackendControllerImpl::GetSettings(GetSettingsCallback callback) {
+@@ -415,6 +514,18 @@ void AmbientBackendControllerImpl::GetSettings(GetSettingsCallback callback) {
  void AmbientBackendControllerImpl::UpdateSettings(
      const AmbientSettings settings,
      UpdateSettingsCallback callback) {
@@ -161,7 +161,7 @@ index 10452eda922c..94331d7963a2 100644
    auto* ambient_controller = Shell::Get()->ambient_controller();
  
    // Clear disk cache when Settings changes.
-@@ -446,6 +557,16 @@ void AmbientBackendControllerImpl::FetchPersonalAlbums(
+@@ -443,6 +554,16 @@ void AmbientBackendControllerImpl::FetchPersonalAlbums(
  void AmbientBackendControllerImpl::FetchWeather(
      std::optional<std::string> weather_client_id,
      FetchWeatherCallback callback) {
@@ -178,7 +178,7 @@ index 10452eda922c..94331d7963a2 100644
    auto response_handler =
        [](FetchWeatherCallback callback,
           std::unique_ptr<BackdropURLLoader> backdrop_url_loader,
-@@ -706,6 +827,21 @@ void AmbientBackendControllerImpl::FetchSettingsAndAlbums(
+@@ -703,6 +824,21 @@ void AmbientBackendControllerImpl::FetchSettingsAndAlbums(
      int banner_height,
      int num_albums,
      OnSettingsAndAlbumsFetchedCallback callback) {
@@ -201,7 +201,7 @@ index 10452eda922c..94331d7963a2 100644
        /*num_callbacks=*/2,
        base::BindOnce(&AmbientBackendControllerImpl::OnSettingsAndAlbumsFetched,
 diff --git a/ash/ambient/backdrop/ambient_backend_controller_impl.h b/ash/ambient/backdrop/ambient_backend_controller_impl.h
-index 49bb6408485a..bc75405b9044 100644
+index 49bb640848..bc75405b90 100644
 --- a/ash/ambient/backdrop/ambient_backend_controller_impl.h
 +++ b/ash/ambient/backdrop/ambient_backend_controller_impl.h
 @@ -125,6 +125,8 @@ class AmbientBackendControllerImpl : public AmbientBackendController {
@@ -214,7 +214,7 @@ index 49bb6408485a..bc75405b9044 100644
  
    base::WeakPtrFactory<AmbientBackendControllerImpl> weak_factory_{this};
 diff --git a/ash/public/cpp/ambient/fake_ambient_backend_controller_impl.cc b/ash/public/cpp/ambient/fake_ambient_backend_controller_impl.cc
-index d0fea22d14cf..91adbf22244f 100644
+index d0fea22d14..43d3f399c7 100644
 --- a/ash/public/cpp/ambient/fake_ambient_backend_controller_impl.cc
 +++ b/ash/public/cpp/ambient/fake_ambient_backend_controller_impl.cc
 @@ -13,6 +13,7 @@
@@ -393,7 +393,7 @@ index d0fea22d14cf..91adbf22244f 100644
  }
  
 diff --git a/chrome/browser/ash/ambient/ambient_client_impl.cc b/chrome/browser/ash/ambient/ambient_client_impl.cc
-index 35ac4555966a..5aa6eb065784 100644
+index e4c6f348ab..c0b762c563 100644
 --- a/chrome/browser/ash/ambient/ambient_client_impl.cc
 +++ b/chrome/browser/ash/ambient/ambient_client_impl.cc
 @@ -13,6 +13,7 @@
@@ -401,9 +401,9 @@ index 35ac4555966a..5aa6eb065784 100644
  #include "base/check_deref.h"
  #include "base/functional/callback.h"
 +#include "base/strings/string_util.h"
- #include "chrome/browser/profiles/profile.h"
  #include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
  #include "chromeos/ash/components/channel/channel_info.h"
+ #include "chromeos/ash/components/demo_mode/utils/demo_session_utils.h"
 @@ -78,6 +79,16 @@ bool HasPrimaryAccount(const AccountId& account_id) {
    return identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin);
  }
@@ -437,7 +437,7 @@ index 35ac4555966a..5aa6eb065784 100644
    // When this check is removed to start supporting enterprise users,
    // please update kAmbientClientNetworkTag and network annotation tags
    // in ash/ambient package to reflect that this is an enterprise feature.
-@@ -157,6 +177,13 @@ void AmbientClientImpl::RequestAccessToken(GetAccessTokenCallback callback) {
+@@ -149,6 +169,13 @@ void AmbientClientImpl::RequestAccessToken(GetAccessTokenCallback callback) {
        session_manager::SessionManager::Get()->GetActiveSession();
    CHECK(active_session, base::NotFatalUntil::M160);
  

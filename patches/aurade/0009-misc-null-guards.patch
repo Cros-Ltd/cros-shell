@@ -1,5 +1,5 @@
 diff --git a/ash/app_list/app_list_controller_impl.cc b/ash/app_list/app_list_controller_impl.cc
-index f24ec0c045be..37b904930532 100644
+index e0ab8c8e26..378ad2853b 100644
 --- a/ash/app_list/app_list_controller_impl.cc
 +++ b/ash/app_list/app_list_controller_impl.cc
 @@ -1304,13 +1304,24 @@ bool AppListControllerImpl::HasValidProfile() const {
@@ -28,7 +28,7 @@ index f24ec0c045be..37b904930532 100644
    if (hide == is_hidden)
      return;
 diff --git a/ash/multi_user/multi_user_window_manager.cc b/ash/multi_user/multi_user_window_manager.cc
-index eba3217541a5..2e30e1d2ea28 100644
+index 9556e2c925..d433841935 100644
 --- a/ash/multi_user/multi_user_window_manager.cc
 +++ b/ash/multi_user/multi_user_window_manager.cc
 @@ -179,9 +179,15 @@ void MultiUserWindowManager::SetWindowOwner(aura::Window* window,
@@ -48,7 +48,7 @@ index eba3217541a5..2e30e1d2ea28 100644
      window_entry->set_show_for_user(*current_account_id_);
    }
  
-@@ -535,10 +541,13 @@ void MultiUserWindowManager::AddTransientOwnerRecursive(
+@@ -566,10 +572,13 @@ void MultiUserWindowManager::AddTransientOwnerRecursive(
    window->AddObserver(this);
    ::wm::TransientWindowManager::GetOrCreate(window)->AddObserver(this);
  
@@ -67,7 +67,7 @@ index eba3217541a5..2e30e1d2ea28 100644
    }
  }
 diff --git a/ash/style/dark_light_mode_controller_impl.cc b/ash/style/dark_light_mode_controller_impl.cc
-index 07fb3943a3b3..dd55b291419a 100644
+index 07fb3943a3..dd55b29141 100644
 --- a/ash/style/dark_light_mode_controller_impl.cc
 +++ b/ash/style/dark_light_mode_controller_impl.cc
 @@ -15,6 +15,7 @@
@@ -99,7 +99,7 @@ index 07fb3943a3b3..dd55b291419a 100644
                                          !IsDarkModeEnabled());
    active_user_pref_service_->CommitPendingWrite();
 diff --git a/ash/wm/desks/desks_controller.cc b/ash/wm/desks/desks_controller.cc
-index 7cad6999a5df..ffdfed46b7f8 100644
+index c3fdd62642..ada3ad1da9 100644
 --- a/ash/wm/desks/desks_controller.cc
 +++ b/ash/wm/desks/desks_controller.cc
 @@ -622,7 +622,11 @@ void DesksController::NewDesk(DesksCreationRemovalSource source,
@@ -116,7 +116,7 @@ index 7cad6999a5df..ffdfed46b7f8 100644
        source != DesksCreationRemovalSource::kFloatingWorkspace) {
      auto* shell = Shell::Get();
 diff --git a/ash/wm/desks/templates/saved_desk_util.cc b/ash/wm/desks/templates/saved_desk_util.cc
-index e9e02ad67769..2a83ab1ffb9c 100644
+index e9e02ad677..ce50716ac8 100644
 --- a/ash/wm/desks/templates/saved_desk_util.cc
 +++ b/ash/wm/desks/templates/saved_desk_util.cc
 @@ -39,6 +39,11 @@ bool IsGuestSession() {
@@ -132,7 +132,7 @@ index e9e02ad67769..2a83ab1ffb9c 100644
  }
  
 diff --git a/ash/wm/overview/birch/birch_bar_controller.cc b/ash/wm/overview/birch/birch_bar_controller.cc
-index 110a2c1d4ee2..5e00d24d9622 100644
+index 110a2c1d4e..5e00d24d96 100644
 --- a/ash/wm/overview/birch/birch_bar_controller.cc
 +++ b/ash/wm/overview/birch/birch_bar_controller.cc
 @@ -68,26 +68,32 @@ std::string GetPrefNameFromSuggestionType(BirchSuggestionType type) {
@@ -209,10 +209,10 @@ index 110a2c1d4ee2..5e00d24d9622 100644
  
  bool BirchBarController::IsDataLoading() const {
 diff --git a/chrome/browser/ash/magic_boost/magic_boost_state.cc b/chrome/browser/ash/magic_boost/magic_boost_state.cc
-index c5163bf3710c..40264ef299f8 100644
+index 269b4dc282..3f521db1ec 100644
 --- a/chrome/browser/ash/magic_boost/magic_boost_state.cc
 +++ b/chrome/browser/ash/magic_boost/magic_boost_state.cc
-@@ -88,11 +88,14 @@ MagicBoostState::MagicBoostState(
+@@ -92,11 +92,14 @@ MagicBoostState::MagicBoostState(
  
    session_observation_.Observe(session_controller);
  
@@ -231,7 +231,7 @@ index c5163bf3710c..40264ef299f8 100644
  }
  
 diff --git a/chrome/browser/ash/net/vpn_list_forwarder.cc b/chrome/browser/ash/net/vpn_list_forwarder.cc
-index 7416959b1d48..f17f4e1cefe7 100644
+index 7416959b1d..f320ff41e2 100644
 --- a/chrome/browser/ash/net/vpn_list_forwarder.cc
 +++ b/chrome/browser/ash/net/vpn_list_forwarder.cc
 @@ -177,10 +177,17 @@ void VpnListForwarder::AttachToPrimaryUserProfile() {
@@ -272,10 +272,10 @@ index 7416959b1d48..f17f4e1cefe7 100644
    if (arc_vpn_provider_manager_)
      arc_vpn_provider_manager_->AddObserver(this);
 diff --git a/chrome/browser/ash/privacy_hub/privacy_hub_util.cc b/chrome/browser/ash/privacy_hub/privacy_hub_util.cc
-index eabd9f86c848..9cc9c73815da 100644
+index 74b67c45af..0e165da4a9 100644
 --- a/chrome/browser/ash/privacy_hub/privacy_hub_util.cc
 +++ b/chrome/browser/ash/privacy_hub/privacy_hub_util.cc
-@@ -302,7 +302,12 @@ void SetAppAccessNotifier(AppAccessNotifier* app_access_notifier) {
+@@ -279,7 +279,12 @@ void SetAppAccessNotifier(AppAccessNotifier* app_access_notifier) {
  
    PrivacyHubNotificationController* controller =
        PrivacyHubNotificationController::Get();
@@ -290,7 +290,7 @@ index eabd9f86c848..9cc9c73815da 100644
        app_access_notifier ? std::make_unique<Wrapper>(app_access_notifier)
                            : nullptr);
 diff --git a/chrome/browser/extensions/system_display/display_info_provider_chromeos.cc b/chrome/browser/extensions/system_display/display_info_provider_chromeos.cc
-index 7e85bf4e4522..4d45608089e8 100644
+index 7e85bf4e45..4d45608089 100644
 --- a/chrome/browser/extensions/system_display/display_info_provider_chromeos.cc
 +++ b/chrome/browser/extensions/system_display/display_info_provider_chromeos.cc
 @@ -122,7 +122,6 @@ ash::DisplayRotationOptions GetDisplayRotationOptions(int rotation_value) {
@@ -302,10 +302,10 @@ index 7e85bf4e4522..4d45608089e8 100644
  }
  
 diff --git a/chrome/browser/profiles/profile_manager.cc b/chrome/browser/profiles/profile_manager.cc
-index d074c1d6ee0e..0f37ee10e692 100644
+index 78a2f279be..7034c94e2d 100644
 --- a/chrome/browser/profiles/profile_manager.cc
 +++ b/chrome/browser/profiles/profile_manager.cc
-@@ -659,7 +659,10 @@ Profile* ProfileManager::GetPrimaryUserProfile(
+@@ -621,7 +621,10 @@ Profile* ProfileManager::GetPrimaryUserProfile(
  
      if (user->is_profile_created()) {
        // Note: The ProfileHelper will take care of guest profiles.
@@ -318,10 +318,10 @@ index d074c1d6ee0e..0f37ee10e692 100644
  
      LOG(ERROR) << "ProfileManager::GetPrimaryUserProfile is called when "
 diff --git a/chrome/browser/profiles/profile_selections.cc b/chrome/browser/profiles/profile_selections.cc
-index 4c61cf88d1fc..d55c5982dfcc 100644
+index 8cb9087e40..e6beb77500 100644
 --- a/chrome/browser/profiles/profile_selections.cc
 +++ b/chrome/browser/profiles/profile_selections.cc
-@@ -166,7 +166,7 @@ ProfileSelection ProfileSelections::GetProfileSelection(
+@@ -176,7 +176,7 @@ ProfileSelection ProfileSelections::GetProfileSelection(
      return system_profile_selection_;
    }
  
@@ -331,10 +331,10 @@ index 4c61cf88d1fc..d55c5982dfcc 100644
  
  void ProfileSelections::SetProfileSelectionForRegular(
 diff --git a/chrome/browser/ui/ash/capture_mode/chrome_capture_mode_delegate.cc b/chrome/browser/ui/ash/capture_mode/chrome_capture_mode_delegate.cc
-index 08e841df4259..7285ceaf178c 100644
+index def7c3aa6e..6754c3fad6 100644
 --- a/chrome/browser/ui/ash/capture_mode/chrome_capture_mode_delegate.cc
 +++ b/chrome/browser/ui/ash/capture_mode/chrome_capture_mode_delegate.cc
-@@ -836,11 +836,18 @@ bool ChromeCaptureModeDelegate::ActiveUserDefaultSearchProviderIsGoogle()
+@@ -844,11 +844,18 @@ bool ChromeCaptureModeDelegate::ActiveUserDefaultSearchProviderIsGoogle()
    // TODO(crbug.com/278643115): Take the account_id from the callers.
    const auto* active_session =
        session_manager::SessionManager::Get()->GetActiveSession();
@@ -355,7 +355,7 @@ index 08e841df4259..7285ceaf178c 100644
  
    return search::DefaultSearchProviderIsGoogle(template_url_service);
  }
-@@ -1043,7 +1050,9 @@ void ChromeCaptureModeDelegate::OnAccessTokenAvailableForImageSearch(
+@@ -1051,7 +1058,9 @@ void ChromeCaptureModeDelegate::OnAccessTokenAvailableForImageSearch(
    // image search.
    TemplateURLService* template_url_service =
        ash::TemplateURLServiceProvider::Get().Find(account_id);
@@ -367,10 +367,10 @@ index 08e841df4259..7285ceaf178c 100644
    const TemplateURL* const default_provider =
        template_url_service->GetDefaultSearchProvider();
 diff --git a/chrome/browser/ui/ash/desks/desks_client.cc b/chrome/browser/ui/ash/desks/desks_client.cc
-index cb72b9876c0c..e90b8b2aaa5a 100644
+index ec827551df..eb7a0dc63b 100644
 --- a/chrome/browser/ui/ash/desks/desks_client.cc
 +++ b/chrome/browser/ui/ash/desks/desks_client.cc
-@@ -505,6 +505,16 @@ void DesksClient::LaunchAppsFromTemplate(
+@@ -526,6 +526,16 @@ void DesksClient::LaunchAppsFromTemplate(
  }
  
  desks_storage::DeskModel* DesksClient::GetDeskModel() {
@@ -388,7 +388,7 @@ index cb72b9876c0c..e90b8b2aaa5a 100644
    // disabled or 2) Desk Templates and Floating workspace are disabled. If we
    // are unable to get the desk sync service or its bridge, then we default to
 diff --git a/chrome/browser/ui/ash/quick_answers/quick_answers_state_ash.cc b/chrome/browser/ui/ash/quick_answers/quick_answers_state_ash.cc
-index 54367cd63a03..ba19b0eb00cf 100644
+index 54367cd63a..5bfce05e60 100644
 --- a/chrome/browser/ui/ash/quick_answers/quick_answers_state_ash.cc
 +++ b/chrome/browser/ui/ash/quick_answers/quick_answers_state_ash.cc
 @@ -37,11 +37,14 @@ QuickAnswersStateAsh::QuickAnswersStateAsh() {
@@ -410,15 +410,16 @@ index 54367cd63a03..ba19b0eb00cf 100644
  }
  
 diff --git a/chrome/browser/ui/ash/read_write_cards/read_write_cards_manager_impl_unittest.cc b/chrome/browser/ui/ash/read_write_cards/read_write_cards_manager_impl_unittest.cc
-index 71d5fe8348be..f3f37009f7dc 100644
+index 22d6602270..fd14f3d32a 100644
 --- a/chrome/browser/ui/ash/read_write_cards/read_write_cards_manager_impl_unittest.cc
 +++ b/chrome/browser/ui/ash/read_write_cards/read_write_cards_manager_impl_unittest.cc
-@@ -8,10 +8,12 @@
+@@ -8,11 +8,13 @@
  #include <memory>
  #include <vector>
  
 +#include "ash/constants/ash_features.h"
  #include "ash/system/mahi/test/mock_mahi_media_app_events_proxy.h"
+ #include "base/files/file_path.h"
  #include "base/functional/bind.h"
  #include "base/strings/strcat.h"
  #include "base/test/scoped_feature_list.h"
@@ -426,15 +427,15 @@ index 71d5fe8348be..f3f37009f7dc 100644
  #include "chrome/browser/ash/magic_boost/magic_boost_controller.h"
  #include "chrome/browser/ash/magic_boost/magic_boost_state.h"
  #include "chrome/browser/global_features.h"
-@@ -35,6 +37,7 @@
- #include "chromeos/constants/chromeos_switches.h"
+@@ -39,6 +41,7 @@
+ #include "components/variations/service/test_variations_service.h"
  #include "content/public/browser/context_menu_params.h"
  #include "testing/gmock/include/gmock/gmock.h"
 +#include "ui/base/ime/ash/ime_bridge.h"
  
  namespace chromeos {
  
-@@ -156,6 +159,120 @@ class ReadWriteCardsManagerImplTest : public ChromeAshTestBase {
+@@ -183,6 +186,120 @@ class ReadWriteCardsManagerImplTest : public ChromeAshTestBase {
    TestingProfileManager profile_manager_{TestingBrowserProcess::GetGlobal()};
  };
  
@@ -556,10 +557,10 @@ index 71d5fe8348be..f3f37009f7dc 100644
      : public ReadWriteCardsManagerImplTest,
        public testing::WithParamInterface<bool> {
 diff --git a/chrome/browser/ui/webui/ash/mako/mako_bubble_coordinator.cc b/chrome/browser/ui/webui/ash/mako/mako_bubble_coordinator.cc
-index 34c9ebcbe5c7..c7e87324c285 100644
+index f2010f5d14..295f127376 100644
 --- a/chrome/browser/ui/webui/ash/mako/mako_bubble_coordinator.cc
 +++ b/chrome/browser/ui/webui/ash/mako/mako_bubble_coordinator.cc
-@@ -123,8 +123,14 @@ bool MakoBubbleCoordinator::IsShowingUI() const {
+@@ -124,8 +124,14 @@ bool MakoBubbleCoordinator::IsShowingUI() const {
  }
  
  void MakoBubbleCoordinator::CacheContextCaretBounds() {
@@ -577,15 +578,15 @@ index 34c9ebcbe5c7..c7e87324c285 100644
      context_caret_bounds_ =
          input_method->GetTextInputClient()->GetCaretBounds();
 diff --git a/ui/base/clipboard/clipboard_data.cc b/ui/base/clipboard/clipboard_data.cc
-index 5f29b414ded4..bc3360195e4c 100644
+index 779c57f6ba..1d0da877c7 100644
 --- a/ui/base/clipboard/clipboard_data.cc
 +++ b/ui/base/clipboard/clipboard_data.cc
-@@ -128,9 +128,13 @@ std::optional<size_t> ClipboardData::CalculateSize(
+@@ -133,9 +133,13 @@ std::optional<size_t> ClipboardData::CalculateSize(
      size_t image_size;
      if (maybe_png_.has_value()) {
        image_size = maybe_png_.value().size();
 -    } else {
--      DCHECK(maybe_bitmap_.has_value());
+-      CHECK(maybe_bitmap_.has_value(), base::NotFatalUntil::M163);
 +    } else if (maybe_bitmap_.has_value()) {
        image_size = maybe_bitmap_.value().computeByteSize();
 +    } else {
