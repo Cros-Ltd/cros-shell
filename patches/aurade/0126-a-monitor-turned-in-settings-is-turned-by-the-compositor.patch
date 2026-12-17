@@ -1,5 +1,5 @@
 diff --git a/ash/display/aura_display_source.cc b/ash/display/aura_display_source.cc
-index 615824ea0506..a1dc59953795 100644
+index a22b0fa648..4ff47953db 100644
 --- a/ash/display/aura_display_source.cc
 +++ b/ash/display/aura_display_source.cc
 @@ -213,6 +213,11 @@ AuraDisplaySource* AuraDisplaySource::Get() {
@@ -59,7 +59,7 @@ index 615824ea0506..a1dc59953795 100644
    if (text.empty() || text == last_layout_) {
      return;
 diff --git a/ash/display/aura_display_source.h b/ash/display/aura_display_source.h
-index 4fcba7684eb9..c89714cc1f1c 100644
+index 19b7107a44..a98ebf1f0e 100644
 --- a/ash/display/aura_display_source.h
 +++ b/ash/display/aura_display_source.h
 @@ -46,7 +46,9 @@ namespace ash {
@@ -97,7 +97,7 @@ index 4fcba7684eb9..c89714cc1f1c 100644
    void SaveScales(std::map<std::string, float> scales);
  
 diff --git a/ash/display/display_configuration_controller.cc b/ash/display/display_configuration_controller.cc
-index d6f0fa28c91c..0916fe18a500 100644
+index d6f0fa28c9..390f77da5b 100644
 --- a/ash/display/display_configuration_controller.cc
 +++ b/ash/display/display_configuration_controller.cc
 @@ -6,6 +6,7 @@
@@ -122,7 +122,7 @@ index d6f0fa28c91c..0916fe18a500 100644
        return;
      if (display_animator_) {
 diff --git a/ash/display/root_window_transformers.cc b/ash/display/root_window_transformers.cc
-index ebacff2efbbe..6d4ebeff6bb1 100644
+index 3125008102..0154259c20 100644
 --- a/ash/display/root_window_transformers.cc
 +++ b/ash/display/root_window_transformers.cc
 @@ -34,6 +34,12 @@ namespace {
@@ -169,7 +169,7 @@ index ebacff2efbbe..6d4ebeff6bb1 100644
  
  // RootWindowTransformer for mirror root window. We simply copy the
 diff --git a/ash/display/window_tree_host_manager.cc b/ash/display/window_tree_host_manager.cc
-index f3e8978c916c..fac9c8f1ee91 100644
+index 9863f3527e..432af7634d 100644
 --- a/ash/display/window_tree_host_manager.cc
 +++ b/ash/display/window_tree_host_manager.cc
 @@ -210,11 +210,29 @@ display::DisplayManager* GetDisplayManager() {
@@ -247,22 +247,22 @@ index f3e8978c916c..fac9c8f1ee91 100644
      params_with_bounds.offscreen = true;
      params_with_bounds.delegate = mirror_window_controller();
 diff --git a/ash/wm/native_cursor_manager_ash.cc b/ash/wm/native_cursor_manager_ash.cc
-index 7a9cc6eb5614..22d2e2ef21d0 100644
+index f98c33193e..aa39817804 100644
 --- a/ash/wm/native_cursor_manager_ash.cc
 +++ b/ash/wm/native_cursor_manager_ash.cc
-@@ -4,6 +4,7 @@
+@@ -8,6 +8,7 @@
+ #include <optional>
  
- #include "ash/wm/native_cursor_manager_ash.h"
- 
+ #include "ash/constants/ash_constants.h"
 +#include "ash/display/aura_display_source.h"
  #include "ash/display/cursor_window_controller.h"
  #include "ash/display/window_tree_host_manager.h"
  #include "ash/shell.h"
-@@ -78,14 +79,21 @@ display::Display::Rotation NativeCursorManagerAsh::GetRotation() const {
+@@ -98,7 +99,14 @@ display::Display::Rotation NativeCursorManagerAsh::GetRotation() const {
  void NativeCursorManagerAsh::SetDisplay(
      const display::Display& display,
      ::wm::NativeCursorManagerDelegate* delegate) {
--  if (cursor_loader_.SetDisplay(display)) {
+-  UpdateCursor(display, custom_cursor_size_, delegate);
 +  // Cros: the compositor turns the cursor along with the picture of one of
 +  // its monitors, so the cursor is drawn upright there.
 +  display::Display cursor_display = display;
@@ -270,15 +270,7 @@ index 7a9cc6eb5614..22d2e2ef21d0 100644
 +    cursor_display.set_rotation(display::Display::ROTATE_0);
 +    cursor_display.set_panel_rotation(display::Display::ROTATE_0);
 +  }
-+  if (cursor_loader_.SetDisplay(cursor_display)) {
-     SetCursor(delegate->GetCursor(), delegate);
-   }
++  UpdateCursor(cursor_display, custom_cursor_size_, delegate);
+ }
  
-   Shell::Get()
-       ->window_tree_host_manager()
-       ->cursor_window_controller()
--      ->SetDisplay(display);
-+      ->SetDisplay(cursor_display);
- 
-   // Update cursor compositing based on the current display.
-   Shell::Get()->UpdateCursorCompositingEnabled();
+ void NativeCursorManagerAsh::SetCursor(
