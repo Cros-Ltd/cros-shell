@@ -241,5 +241,24 @@ Perguntas abertas ao autor:
 8. `0150` inline-reply: NEO 0006 cobre actions, mas resposta inline é gap.
    Implementar em `cros/` pós-MVP?
 
+## TODO cros/ — trabalho posterior (lote rebase + Tasks 5–6)
+
+Feito neste lote: `cros/0004` + `cros/0010` (neutros de NEO 0004/0010).
+Falta escrever (originais AuraDE entre parênteses):
+
+- `cros/0015` (AUR 0015): instalar pacotes via backend plugável (hoje só
+  `.pkg.tar.*`); depende do system-helper (Task 5).
+- `cros/0024` (AUR 0024): power via logind D-Bus (hoje chama systemctl).
+- `cros/0033` (AUR 0033): `org.cros.HostBridge.Packages` → NotSupported (stub MVP).
+- `cros/0035` (AUR 0035): paleta/tipo Cros (`font_family_cros_*`).
+- `cros/0051` (AUR 0051): paleta do Files → Cros.
+- `cros/0096` (AUR 0096): about + wallpapers Cros (sem pacman/Arch).
+- `cros/0129` (AUR 0129): instalar apps via HostBridge.Packages (stub MVP).
+- `cros/0139` (AUR 0139): marca AuraDE → Cros nos .grd/.grdp.
+- `cros/0140` (AUR 0140): regenerar os .xtb para a marca Cros.
+- Remover as entradas `0032`/`0034` de `.brand-gate-ignore` quando os hunks
+  pacman (SOLTAR) saírem no rebase.
+- Responder as 8 perguntas abertas acima (vão para o lote rebase).
+
 
 

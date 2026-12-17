@@ -34,3 +34,18 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+---
+neo-lacros
+----------
+
+Os patches em `patches/neolacros/` (15, cópia verbatim) e os derivados
+`patches/cros/0004-ash-standalone-gn-and-flags.patch` e
+`patches/cros/0010-ash-m160-compile-fixes.patch` (neutralizados: sem bits
+específicos de distro) vêm de `Labs/neo-lacros/aur-chromium-ash-de/patches`,
+de Shadichy (<shadichy@blisslabs.org>).
+
+Licença declarada nos PKGBUILDs do neo-lacros: BSD-3-Clause (decisão do
+autor nº 5: vale a licença declarada pelo autor, sem bloqueio). Texto de
+licença do pacote de origem em
+`Labs/neo-lacros/aur-chromium-ash-de/LICENSE`.
