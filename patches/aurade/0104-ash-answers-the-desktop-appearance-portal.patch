@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ash/dbus/BUILD.gn b/chrome/browser/ash/dbus/BUILD.gn
-index 5b919da94855..f96fa4af9ad6 100644
+index e78d975807..811466463a 100644
 --- a/chrome/browser/ash/dbus/BUILD.gn
 +++ b/chrome/browser/ash/dbus/BUILD.gn
 @@ -24,6 +24,8 @@ static_library("dbus") {
@@ -8,25 +8,23 @@ index 5b919da94855..f96fa4af9ad6 100644
      "cryptohome_key_delegate_service_provider.h",
 +    "desktop_appearance_service.cc",
 +    "desktop_appearance_service.h",
-     "desktop_notification_service.cc",
-     "desktop_notification_service.h",
      "dlp_files_policy_service_provider.cc",
-@@ -198,9 +200,12 @@ static_library("dbus") {
+     "dlp_files_policy_service_provider.h",
+     "drive_file_stream_service_provider.cc",
+@@ -194,6 +196,10 @@ static_library("dbus") {
+     "//services/network/public/mojom",
      "//third_party/boringssl",
      "//ui/aura",
-     "//ui/base",
 +    "//ui/chromeos/styles:cros_tokens_color_mappings",
 +    "//ui/color",
-     "//ui/gfx",
-     "//ui/gfx/codec",
-     "//ui/message_center",
++    "//ui/gfx",
 +    "//ui/native_theme",
      "//url",
    ]
  
 diff --git a/chrome/browser/ash/dbus/desktop_appearance_service.cc b/chrome/browser/ash/dbus/desktop_appearance_service.cc
 new file mode 100644
-index 000000000000..0b02f16cbba8
+index 0000000000..c8c3053a26
 --- /dev/null
 +++ b/chrome/browser/ash/dbus/desktop_appearance_service.cc
 @@ -0,0 +1,295 @@
@@ -327,7 +325,7 @@ index 000000000000..0b02f16cbba8
 +}  // namespace ash
 diff --git a/chrome/browser/ash/dbus/desktop_appearance_service.h b/chrome/browser/ash/dbus/desktop_appearance_service.h
 new file mode 100644
-index 000000000000..af0c1bae6aaa
+index 0000000000..f0ae7781f0
 --- /dev/null
 +++ b/chrome/browser/ash/dbus/desktop_appearance_service.h
 @@ -0,0 +1,109 @@
@@ -441,21 +439,21 @@ index 000000000000..af0c1bae6aaa
 +
 +#endif  // CHROME_BROWSER_ASH_DBUS_DESKTOP_APPEARANCE_SERVICE_H_
 diff --git a/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc b/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
-index 716e19fe91d3..e14ab1c7dec7 100644
+index 0624639913..9c70275a53 100644
 --- a/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
 +++ b/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
-@@ -92,6 +92,7 @@
+@@ -94,6 +94,7 @@
  #include "chrome/browser/ash/dbus/chrome_features_service_provider.h"
  #include "chrome/browser/ash/dbus/component_updater_service_provider.h"
  #include "chrome/browser/ash/dbus/cryptohome_key_delegate_service_provider.h"
 +#include "chrome/browser/ash/dbus/desktop_appearance_service.h"
- #include "chrome/browser/ash/dbus/desktop_notification_service.h"
  #include "chrome/browser/ash/dbus/dlp_files_policy_service_provider.h"
  #include "chrome/browser/ash/dbus/drive_file_stream_service_provider.h"
-@@ -439,6 +440,10 @@ class DBusServices {
-       // the system services above, then translate requests into Ash state.
-       desktop_notification_service_host_ =
-           DesktopNotificationServiceHost::Create();
+ #include "chrome/browser/ash/dbus/encrypted_reporting_service_provider.h"
+@@ -430,6 +431,10 @@ class DBusServices {
+       SetBluetoothConfigServiceBinderForGenericLinux(base::BindRepeating(
+           &CrosBluetoothService::BindReceiver,
+           base::Unretained(cros_bluetooth_service_.get())));
 +      // Cros compatibility: the same applications ask xdg-desktop-portal
 +      // whether the desktop is light or dark and what its accent is. Ash
 +      // answers, so they follow it rather than a fixed default.
@@ -463,18 +461,18 @@ index 716e19fe91d3..e14ab1c7dec7 100644
      }
  
      virtual_file_request_service_ = CrosDBusService::Create(
-@@ -674,6 +679,7 @@ class DBusServices {
+@@ -665,6 +670,7 @@ class DBusServices {
      // Services depending on ash should be released here.
      SetBluetoothConfigServiceBinderForGenericLinux({});
      cros_bluetooth_service_.reset();
 +    desktop_appearance_service_host_.reset();
-     desktop_notification_service_host_.reset();
      machine_learning_decision_service_.reset();
    }
-@@ -686,6 +692,8 @@ class DBusServices {
+ 
+@@ -674,6 +680,8 @@ class DBusServices {
+   std::unique_ptr<CrosDBusService> printers_service_;
+   std::unique_ptr<CrosDBusService> screen_lock_service_;
    std::unique_ptr<CrosBluetoothService> cros_bluetooth_service_;
-   std::unique_ptr<DesktopNotificationServiceHost>
-       desktop_notification_service_host_;
 +  std::unique_ptr<DesktopAppearanceServiceHost>
 +      desktop_appearance_service_host_;
    std::unique_ptr<CrosDBusService> virtual_file_request_service_;
