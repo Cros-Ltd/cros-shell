@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/ash/file_manager/BUILD.gn b/chrome/browser/ash/file_manager/BUILD.gn
-index 094699e92f96..fff895a3df44 100644
+index 5636f3426b..3940a087e5 100644
 --- a/chrome/browser/ash/file_manager/BUILD.gn
 +++ b/chrome/browser/ash/file_manager/BUILD.gn
-@@ -11,6 +11,8 @@ static_library("file_manager") {
+@@ -10,6 +10,8 @@ static_library("file_manager") {
    sources = [
      "app_service_file_tasks.cc",
      "app_service_file_tasks.h",
@@ -13,7 +13,7 @@ index 094699e92f96..fff895a3df44 100644
      "cloud_upload_prefs_watcher.cc",
 diff --git a/chrome/browser/ash/file_manager/cros_file_chooser_portal.cc b/chrome/browser/ash/file_manager/cros_file_chooser_portal.cc
 new file mode 100644
-index 000000000000..6b203077b2b6
+index 0000000000..8dcfefc71c
 --- /dev/null
 +++ b/chrome/browser/ash/file_manager/cros_file_chooser_portal.cc
 @@ -0,0 +1,525 @@
@@ -544,7 +544,7 @@ index 000000000000..6b203077b2b6
 +}  // namespace ash
 diff --git a/chrome/browser/ash/file_manager/cros_file_chooser_portal.h b/chrome/browser/ash/file_manager/cros_file_chooser_portal.h
 new file mode 100644
-index 000000000000..b20d0bd0d6b8
+index 0000000000..9b898341e6
 --- /dev/null
 +++ b/chrome/browser/ash/file_manager/cros_file_chooser_portal.h
 @@ -0,0 +1,91 @@
@@ -640,7 +640,7 @@ index 000000000000..b20d0bd0d6b8
 +
 +#endif  // CHROME_BROWSER_ASH_FILE_MANAGER_CROS_FILE_CHOOSER_PORTAL_H_
 diff --git a/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc b/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
-index 57638def8ee4..9ca5d87b13b2 100644
+index 862fb01d64..8aff6f5fe4 100644
 --- a/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
 +++ b/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
 @@ -121,6 +121,7 @@
@@ -651,7 +651,7 @@ index 57638def8ee4..9ca5d87b13b2 100644
  #include "chrome/browser/ash/file_manager/cros_file_manager_service.h"
  #include "chrome/browser/ash/fwupd/fwupd_download_client_impl.h"
  #include "chrome/browser/ash/image_downloader/image_downloader_impl.h"
-@@ -453,6 +454,12 @@ class DBusServices {
+@@ -444,6 +445,12 @@ class DBusServices {
          cros_file_manager_service_ =
              std::make_unique<CrosFileManagerService>(
                  desktop_appearance_service_host_->bus());
@@ -664,15 +664,15 @@ index 57638def8ee4..9ca5d87b13b2 100644
        }
        // Cros compatibility: removing or updating packages from Settings
        // needs an administrator's password, and polkit refuses outright when
-@@ -694,6 +701,7 @@ class DBusServices {
+@@ -685,6 +692,7 @@ class DBusServices {
      SetBluetoothConfigServiceBinderForGenericLinux({});
      cros_bluetooth_service_.reset();
      polkit_agent_service_.reset();
 +    cros_file_chooser_portal_.reset();
      cros_file_manager_service_.reset();
      desktop_appearance_service_host_.reset();
-     desktop_notification_service_host_.reset();
-@@ -711,6 +719,7 @@ class DBusServices {
+     machine_learning_decision_service_.reset();
+@@ -699,6 +707,7 @@ class DBusServices {
    std::unique_ptr<DesktopAppearanceServiceHost>
        desktop_appearance_service_host_;
    std::unique_ptr<CrosFileManagerService> cros_file_manager_service_;
