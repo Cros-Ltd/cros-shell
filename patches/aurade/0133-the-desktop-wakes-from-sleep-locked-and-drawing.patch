@@ -1,5 +1,5 @@
 diff --git a/ash/system/power/power_prefs.cc b/ash/system/power/power_prefs.cc
-index fd816523c828..b53f13a4ea51 100644
+index fd816523c8..3a934155d4 100644
 --- a/ash/system/power/power_prefs.cc
 +++ b/ash/system/power/power_prefs.cc
 @@ -17,6 +17,7 @@
@@ -24,36 +24,36 @@ index fd816523c828..b53f13a4ea51 100644
  }
  
 diff --git a/chromeos/dbus/power/fake_power_manager_client.cc b/chromeos/dbus/power/fake_power_manager_client.cc
-index fc28f28c2575..639efea5e2e4 100644
+index 6cfe62d160..deb6272676 100644
 --- a/chromeos/dbus/power/fake_power_manager_client.cc
 +++ b/chromeos/dbus/power/fake_power_manager_client.cc
-@@ -22,6 +22,7 @@
+@@ -20,6 +20,7 @@
  #include "base/location.h"
  #include "base/logging.h"
  #include "base/posix/unix_domain_socket.h"
 +#include "base/power_monitor/power_monitor_device_source.h"
- #include "base/process/launch.h"
- #include "base/process/process.h"
  #include "base/strings/string_number_conversions.h"
-@@ -926,6 +927,7 @@ void FakePowerManagerClient::OnHostLifecycleState(
-   if (*preparing) {
+ #include "base/strings/string_util.h"
+ #include "base/task/single_thread_task_runner.h"
+@@ -845,6 +846,7 @@ void FakePowerManagerClient::OnPrepareForSleep(bool suspending) {
+   if (suspending) {
      host_suspend_started_at_ = base::TimeTicks::Now();
      SendSuspendImminent(power_manager::SuspendImminent_Reason_OTHER);
 +    base::PowerMonitorDeviceSource::HandleSystemSuspending();
      return;
    }
-   if (was_preparing) {
-@@ -935,6 +937,9 @@ void FakePowerManagerClient::OnHostLifecycleState(
-             : base::TimeTicks::Now() - host_suspend_started_at_;
-     host_suspend_started_at_ = base::TimeTicks();
-     SendSuspendDone(sleep_duration);
-+    // Timers and the rest of the browser learn the computer slept, as they
-+    // do from the real power manager.
-+    base::PowerMonitorDeviceSource::HandleSystemResumed();
-     RequestStatusUpdate();
-     GetScreenBrightnessPercent(base::BindOnce(
-         &FakePowerManagerClient::OnHostScreenBrightnessChanged,
-@@ -1228,8 +1233,16 @@ void FakePowerManagerClient::SendSuspendDone(base::TimeDelta sleep_duration) {
+   const base::TimeDelta sleep_duration =
+@@ -853,6 +855,9 @@ void FakePowerManagerClient::OnPrepareForSleep(bool suspending) {
+           : base::TimeTicks::Now() - host_suspend_started_at_;
+   host_suspend_started_at_ = base::TimeTicks();
+   SendSuspendDone(sleep_duration);
++  // Timers and the rest of the browser learn the computer slept, as they
++  // do from the real power manager.
++  base::PowerMonitorDeviceSource::HandleSystemResumed();
+   RequestStatusUpdate();
+   GetScreenBrightnessPercent(base::BindOnce(
+       &FakePowerManagerClient::OnHostScreenBrightnessChanged,
+@@ -1145,8 +1150,16 @@ void FakePowerManagerClient::SendSuspendDone(base::TimeDelta sleep_duration) {
    if (render_process_manager_delegate_)
      render_process_manager_delegate_->SuspendDone();
  
