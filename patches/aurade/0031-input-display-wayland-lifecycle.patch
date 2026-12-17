@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ash/events/event_rewriter_delegate_impl.cc b/chrome/browser/ash/events/event_rewriter_delegate_impl.cc
-index 384814773478..240595b1b85c 100644
+index 3848147734..d5fc556bcd 100644
 --- a/chrome/browser/ash/events/event_rewriter_delegate_impl.cc
 +++ b/chrome/browser/ash/events/event_rewriter_delegate_impl.cc
 @@ -13,7 +13,9 @@
@@ -83,192 +83,10 @@ index 384814773478..240595b1b85c 100644
        session_manager::SessionManager::Get()->GetActiveSession();
    if (!active_session) {
 diff --git a/chrome/browser/ash/system/fake_input_device_settings.cc b/chrome/browser/ash/system/fake_input_device_settings.cc
-index 36d87c724bf0..5aea06041fac 100644
+index 36d87c724b..5faeb557ee 100644
 --- a/chrome/browser/ash/system/fake_input_device_settings.cc
 +++ b/chrome/browser/ash/system/fake_input_device_settings.cc
-@@ -4,13 +4,173 @@
- 
- #include "chrome/browser/ash/system/fake_input_device_settings.h"
- 
-+#include <algorithm>
-+#include <map>
-+#include <string>
- #include <utility>
-+#include <vector>
- 
-+#include "base/environment.h"
-+#include "base/files/file_util.h"
-+#include "base/files/important_file_writer.h"
-+#include "base/functional/bind.h"
- #include "base/functional/callback.h"
-+#include "base/location.h"
-+#include "base/no_destructor.h"
-+#include "base/strings/string_number_conversions.h"
-+#include "base/strings/string_split.h"
-+#include "base/strings/string_util.h"
-+#include "base/task/sequenced_task_runner.h"
-+#include "base/task/task_traits.h"
-+#include "base/task/thread_pool.h"
- 
- namespace ash {
- namespace system {
- 
-+namespace {
-+
-+constexpr char kAuraManagedInputEnv[] = "CROS_ENABLE_WESTON_INPUT_SETTINGS";
-+constexpr char kWestonConfigPath[] = ".config/weston.ini";
-+
-+bool IsAuraManagedInputEnabled() {
-+  auto env = base::Environment::Create();
-+  const std::optional<std::string> enabled = env->GetVar(kAuraManagedInputEnv);
-+  return enabled && *enabled == "1";
-+}
-+
-+std::string BoolValue(bool value) {
-+  return value ? "true" : "false";
-+}
-+
-+std::string BuildUpdatedWestonInputConfig(
-+    const std::string& original,
-+    const std::map<std::string, std::string>& settings) {
-+  const std::vector<std::string> lines = base::SplitString(
-+      original, "\n", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
-+  std::vector<std::string> output;
-+  bool in_libinput_section = false;
-+  bool saw_libinput_section = false;
-+  std::map<std::string, bool> wrote_setting;
-+  for (const auto& [key, value] : settings) {
-+    wrote_setting[key] = false;
-+  }
-+
-+  auto finish_section = [&]() {
-+    if (!in_libinput_section) {
-+      return;
-+    }
-+    for (const auto& [key, value] : settings) {
-+      if (!wrote_setting[key]) {
-+        output.push_back(key + "=" + value);
-+        wrote_setting[key] = true;
-+      }
-+    }
-+  };
-+
-+  for (const std::string& line : lines) {
-+    std::string trimmed;
-+    base::TrimWhitespaceASCII(line, base::TRIM_ALL, &trimmed);
-+    if (trimmed.starts_with("[") && trimmed.ends_with("]")) {
-+      finish_section();
-+      in_libinput_section = trimmed == "[libinput]";
-+      saw_libinput_section |= in_libinput_section;
-+      output.push_back(line);
-+      continue;
-+    }
-+
-+    if (in_libinput_section) {
-+      const size_t separator = trimmed.find('=');
-+      const std::string key = separator == std::string::npos
-+                                  ? std::string()
-+                                  : trimmed.substr(0, separator);
-+      const auto replacement = settings.find(key);
-+      if (replacement != settings.end()) {
-+        output.push_back(key + "=" + replacement->second);
-+        wrote_setting[key] = true;
-+        continue;
-+      }
-+    }
-+    output.push_back(line);
-+  }
-+  finish_section();
-+
-+  if (!saw_libinput_section) {
-+    if (!output.empty() && !output.back().empty()) {
-+      output.push_back(std::string());
-+    }
-+    output.push_back("[libinput]");
-+    for (const auto& [key, value] : settings) {
-+      output.push_back(key + "=" + value);
-+    }
-+  }
-+  return base::JoinString(output, "\n") + "\n";
-+}
-+
-+void PersistAuraTouchpadSettingsOnBlockingThread(
-+    std::map<std::string, std::string> weston_settings) {
-+  auto env = base::Environment::Create();
-+  const std::optional<std::string> home = env->GetVar("HOME");
-+  if (!home || home->empty()) {
-+    return;
-+  }
-+  const base::FilePath config_path =
-+      base::FilePath(*home).Append(kWestonConfigPath);
-+  if (!base::CreateDirectory(config_path.DirName())) {
-+    return;
-+  }
-+
-+  std::string original;
-+  base::ReadFileToString(config_path, &original);
-+  // Cros compatibility: Weston owns libinput in a nested Wayland session.
-+  // Persist Ash touchpad preferences into the compositor configuration that
-+  // the session wrapper consumes on the next compositor start.
-+  base::ImportantFileWriter::WriteFileAtomically(
-+      config_path, BuildUpdatedWestonInputConfig(original, weston_settings));
-+}
-+
-+scoped_refptr<base::SequencedTaskRunner> GetAuraInputWriter() {
-+  static const base::NoDestructor<scoped_refptr<base::SequencedTaskRunner>>
-+      writer(base::ThreadPool::CreateSequencedTaskRunner(
-+          {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
-+           base::TaskShutdownBehavior::BLOCK_SHUTDOWN}));
-+  return *writer;
-+}
-+
-+void PersistAuraTouchpadSettings(const TouchpadSettings& settings) {
-+  if (!IsAuraManagedInputEnabled()) {
-+    return;
-+  }
-+
-+  std::map<std::string, std::string> weston_settings;
-+  if (settings.IsTapToClickSet()) {
-+    weston_settings["enable-tap"] = BoolValue(settings.GetTapToClick());
-+  }
-+  if (settings.IsTapDraggingSet()) {
-+    weston_settings["tap-and-drag"] = BoolValue(settings.GetTapDragging());
-+  }
-+  if (settings.IsNaturalScrollSet()) {
-+    weston_settings["natural-scroll"] = BoolValue(settings.GetNaturalScroll());
-+  }
-+  if (settings.IsAccelerationSet()) {
-+    weston_settings["accel-profile"] =
-+        settings.GetAcceleration() ? "adaptive" : "flat";
-+  }
-+  if (settings.IsSensitivitySet()) {
-+    const double normalized =
-+        std::clamp((settings.GetSensitivity() - 3) / 2.0, -1.0, 1.0);
-+    weston_settings["accel-speed"] = base::NumberToString(normalized);
-+  }
-+  if (weston_settings.empty()) {
-+    return;
-+  }
-+
-+  GetAuraInputWriter()->PostTask(
-+      FROM_HERE, base::BindOnce(&PersistAuraTouchpadSettingsOnBlockingThread,
-+                                std::move(weston_settings)));
-+}
-+
-+}  // namespace
-+
- FakeInputDeviceSettings::FakeInputDeviceSettings() = default;
- 
- FakeInputDeviceSettings::~FakeInputDeviceSettings() = default;
-@@ -23,6 +183,7 @@ void FakeInputDeviceSettings::TouchpadExists(DeviceExistsCallback callback) {
- void FakeInputDeviceSettings::UpdateTouchpadSettings(
-     const TouchpadSettings& settings) {
-   current_touchpad_settings_.Update(settings);
-+  PersistAuraTouchpadSettings(current_touchpad_settings_);
- }
- 
- void FakeInputDeviceSettings::SetTouchpadSensitivity(int value) {
-@@ -163,11 +324,9 @@ void FakeInputDeviceSettings::SetTouchpadScrollAcceleration(bool enabled) {
+@@ -163,11 +163,9 @@ void FakeInputDeviceSettings::SetTouchpadScrollAcceleration(bool enabled) {
    UpdateTouchpadSettings(settings);
  }
  
@@ -283,10 +101,10 @@ index 36d87c724bf0..5aea06041fac 100644
  void FakeInputDeviceSettings::ReapplyPointingStickSettings() {}
  
 diff --git a/chrome/browser/ui/webui/ash/settings/pages/device/device_display_handler.cc b/chrome/browser/ui/webui/ash/settings/pages/device/device_display_handler.cc
-index b65980c56de3..19404a2d25a1 100644
+index c93b87119b..300f73bb05 100644
 --- a/chrome/browser/ui/webui/ash/settings/pages/device/device_display_handler.cc
 +++ b/chrome/browser/ui/webui/ash/settings/pages/device/device_display_handler.cc
-@@ -213,8 +213,7 @@ std::string GetDefaultAuraFeatureProfile() {
+@@ -202,8 +202,7 @@ std::string GetDefaultAuraFeatureProfile() {
  std::string GetConfiguredAuraFeatureProfile(bool* configured) {
    *configured = false;
    const std::string default_profile = GetDefaultAuraFeatureProfile();
@@ -296,7 +114,7 @@ index b65980c56de3..19404a2d25a1 100644
    if (!config_path) {
      return default_profile;
    }
-@@ -266,9 +265,9 @@ AuraFeatureProfileState GetAuraFeatureProfileState() {
+@@ -255,9 +254,9 @@ AuraFeatureProfileState GetAuraFeatureProfileState() {
    AuraFeatureProfileState state;
    state.default_profile = GetDefaultAuraFeatureProfile();
    state.memory_gb = GetPhysicalMemoryGiB();
@@ -309,7 +127,7 @@ index b65980c56de3..19404a2d25a1 100644
    return state;
  }
  
-@@ -301,8 +300,8 @@ base::DictValue GetAuraFeatureProfileValueOnBlockingThread() {
+@@ -290,8 +289,8 @@ base::DictValue GetAuraFeatureProfileValueOnBlockingThread() {
  std::string BuildUpdatedAuraFeaturesConfig(const std::string& original,
                                             const std::string& profile) {
    if (original.empty()) {
@@ -320,7 +138,7 @@ index b65980c56de3..19404a2d25a1 100644
    }
  
    std::vector<std::string> output;
-@@ -313,9 +312,9 @@ std::string BuildUpdatedAuraFeaturesConfig(const std::string& original,
+@@ -302,9 +301,9 @@ std::string BuildUpdatedAuraFeaturesConfig(const std::string& original,
      std::string trimmed;
      base::TrimWhitespaceASCII(line, base::TRIM_ALL, &trimmed);
      const size_t separator = trimmed.find('=');
@@ -333,7 +151,7 @@ index b65980c56de3..19404a2d25a1 100644
      if (key == kAuraFeatureProfileEnv || key == "profile") {
        output.push_back(std::string(kAuraFeatureProfileEnv) + "=" + profile);
        wrote_profile = true;
-@@ -335,8 +334,7 @@ std::string BuildUpdatedAuraFeaturesConfig(const std::string& original,
+@@ -324,8 +323,7 @@ std::string BuildUpdatedAuraFeaturesConfig(const std::string& original,
  }
  
  bool WriteAuraFeatureProfile(const std::string& profile) {
@@ -343,166 +161,8 @@ index b65980c56de3..19404a2d25a1 100644
    if (!config_path || !base::CreateDirectory(config_path->DirName())) {
      return false;
    }
-@@ -369,7 +367,7 @@ base::DictValue SetAuraFeatureProfileOnBlockingThread(
-   return result;
- }
- 
--std::string GetConfiguredWestonMode() {
-+std::string GetConfiguredWestonMode(const std::string& connector) {
-   const std::optional<base::FilePath> config_path = GetWestonConfigFile();
-   if (!config_path) {
-     return std::string();
-@@ -381,23 +379,33 @@ std::string GetConfiguredWestonMode() {
-   }
- 
-   bool in_output_section = false;
-+  bool matching_output = false;
-+  std::string section_mode;
-   for (const std::string& line : base::SplitString(
-            contents, "\n", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL)) {
-     std::string trimmed;
-     base::TrimWhitespaceASCII(line, base::TRIM_ALL, &trimmed);
-     if (trimmed.starts_with("[") && trimmed.ends_with("]")) {
-+      if (in_output_section && matching_output) {
-+        return section_mode;
-+      }
-       in_output_section = trimmed == "[output]";
-+      matching_output = false;
-+      section_mode.clear();
-       continue;
-     }
--    if (!in_output_section || !trimmed.starts_with("mode=")) {
-+    if (!in_output_section) {
-       continue;
-     }
--
--    const std::string mode = trimmed.substr(5);
--    return IsValidMode(mode) ? mode : std::string();
-+    if (trimmed.starts_with("name=")) {
-+      matching_output = trimmed.substr(5) == connector;
-+    } else if (trimmed.starts_with("mode=")) {
-+      const std::string mode = trimmed.substr(5);
-+      section_mode = IsValidMode(mode) ? mode : std::string();
-+    }
-   }
- 
--  return std::string();
-+  return in_output_section && matching_output ? section_mode : std::string();
- }
- 
- AuraDisplayState GetAuraDisplayState() {
-@@ -432,7 +440,7 @@ AuraDisplayState GetAuraDisplayState() {
-     break;
-   }
- 
--  state.configured_mode = GetConfiguredWestonMode();
-+  state.configured_mode = GetConfiguredWestonMode(state.connector);
-   state.configured_scale = GetConfiguredAuraDisplayScale();
-   state.current_scale = state.configured_scale;
-   state.available = !state.connector.empty() && !state.modes.empty();
-@@ -471,55 +479,65 @@ base::DictValue GetAuraDisplayValueOnBlockingThread() {
- std::string BuildUpdatedWestonConfig(const std::string& original,
-                                      const std::string& connector,
-                                      const std::string& mode) {
-+  // Cros compatibility: preserve independent Weston output sections; mode
-+  // changes for one connector must not collapse a multi-monitor policy.
-+  const std::vector<std::string> lines = base::SplitString(
-+      original, "\n", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
-   std::vector<std::string> output;
--  bool in_output_section = false;
--  bool saw_output_section = false;
--  bool wrote_name = false;
--  bool wrote_mode = false;
--
--  auto finish_output_section = [&]() {
--    if (!in_output_section) {
--      return;
--    }
--    if (!wrote_name) {
--      output.push_back("name=" + connector);
--    }
--    if (!wrote_mode) {
--      output.push_back("mode=" + mode);
--    }
--    wrote_name = false;
--    wrote_mode = false;
--  };
-+  bool updated_connector = false;
- 
--  for (const std::string& line : base::SplitString(
--           original, "\n", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL)) {
-+  for (size_t index = 0; index < lines.size();) {
-+    const std::string& line = lines[index];
-     std::string trimmed;
-     base::TrimWhitespaceASCII(line, base::TRIM_ALL, &trimmed);
--    if (trimmed.starts_with("[") && trimmed.ends_with("]")) {
--      finish_output_section();
--      in_output_section = trimmed == "[output]";
--      saw_output_section |= in_output_section;
-+    if (trimmed != "[output]") {
-       output.push_back(line);
-+      ++index;
-       continue;
-     }
- 
--    if (in_output_section && trimmed.starts_with("name=")) {
--      output.push_back("name=" + connector);
--      wrote_name = true;
--      continue;
-+    size_t section_end = index + 1;
-+    for (; section_end < lines.size(); ++section_end) {
-+      std::string candidate;
-+      base::TrimWhitespaceASCII(lines[section_end], base::TRIM_ALL, &candidate);
-+      if (candidate.starts_with("[") && candidate.ends_with("]")) {
-+        break;
-+      }
-     }
--    if (in_output_section && trimmed.starts_with("mode=")) {
--      output.push_back("mode=" + mode);
--      wrote_mode = true;
--      continue;
-+
-+    bool matching_output = false;
-+    bool has_mode = false;
-+    for (size_t section_index = index + 1; section_index < section_end;
-+         ++section_index) {
-+      std::string candidate;
-+      base::TrimWhitespaceASCII(lines[section_index], base::TRIM_ALL,
-+                                &candidate);
-+      if (candidate.starts_with("name=") && candidate.substr(5) == connector) {
-+        matching_output = true;
-+      }
-+      has_mode |= candidate.starts_with("mode=");
-     }
- 
-     output.push_back(line);
-+    for (size_t section_index = index + 1; section_index < section_end;
-+         ++section_index) {
-+      std::string candidate;
-+      base::TrimWhitespaceASCII(lines[section_index], base::TRIM_ALL,
-+                                &candidate);
-+      if (matching_output && candidate.starts_with("mode=")) {
-+        output.push_back("mode=" + mode);
-+      } else {
-+        output.push_back(lines[section_index]);
-+      }
-+    }
-+    if (matching_output && !has_mode) {
-+      output.push_back("mode=" + mode);
-+    }
-+    updated_connector |= matching_output;
-+    index = section_end;
-   }
- 
--  finish_output_section();
--
--  if (!saw_output_section) {
-+  if (!updated_connector) {
-     if (!output.empty() && !output.back().empty()) {
-       output.push_back(std::string());
-     }
 diff --git a/ui/events/ash/keyboard_capability.cc b/ui/events/ash/keyboard_capability.cc
-index 10eb322c72ed..4f221b792a59 100644
+index d2f776a63a..7a3b4712d5 100644
 --- a/ui/events/ash/keyboard_capability.cc
 +++ b/ui/events/ash/keyboard_capability.cc
 @@ -23,6 +23,7 @@
@@ -619,7 +279,7 @@ index 10eb322c72ed..4f221b792a59 100644
    }
  
 diff --git a/ui/ozone/platform/wayland/common/wayland_object.cc b/ui/ozone/platform/wayland/common/wayland_object.cc
-index 390c605ab877..0ad2467713ef 100644
+index 390c605ab8..0ad2467713 100644
 --- a/ui/ozone/platform/wayland/common/wayland_object.cc
 +++ b/ui/ozone/platform/wayland/common/wayland_object.cc
 @@ -231,6 +231,7 @@ IMPLEMENT_WAYLAND_OBJECT_TRAITS(zwp_locked_pointer_v1)
@@ -631,7 +291,7 @@ index 390c605ab877..0ad2467713ef 100644
  IMPLEMENT_WAYLAND_OBJECT_TRAITS(zwp_primary_selection_device_manager_v1)
  IMPLEMENT_WAYLAND_OBJECT_TRAITS(zwp_primary_selection_device_v1)
 diff --git a/ui/ozone/platform/wayland/common/wayland_object.h b/ui/ozone/platform/wayland/common/wayland_object.h
-index d7468056917b..ddbe2d1588d2 100644
+index 1a9ecbee53..d53b13513b 100644
 --- a/ui/ozone/platform/wayland/common/wayland_object.h
 +++ b/ui/ozone/platform/wayland/common/wayland_object.h
 @@ -195,6 +195,7 @@ DECLARE_WAYLAND_OBJECT_TRAITS(zwp_locked_pointer_v1)
@@ -643,10 +303,10 @@ index d7468056917b..ddbe2d1588d2 100644
  DECLARE_WAYLAND_OBJECT_TRAITS(zwp_primary_selection_device_manager_v1)
  DECLARE_WAYLAND_OBJECT_TRAITS(zwp_primary_selection_device_v1)
 diff --git a/ui/ozone/platform/wayland/host/wayland_event_source.cc b/ui/ozone/platform/wayland/host/wayland_event_source.cc
-index 5a3773742a97..2f6281a16179 100644
+index 12e8ff2546..cc4f845815 100644
 --- a/ui/ozone/platform/wayland/host/wayland_event_source.cc
 +++ b/ui/ozone/platform/wayland/host/wayland_event_source.cc
-@@ -909,6 +909,26 @@ const WaylandWindow* WaylandEventSource::GetTouchTarget(PointerId id) const {
+@@ -908,6 +908,27 @@ const WaylandWindow* WaylandEventSource::GetTouchTarget(PointerId id) const {
    return it == touch_points_.end() ? nullptr : it->second->window.get();
  }
  
@@ -655,9 +315,10 @@ index 5a3773742a97..2f6281a16179 100644
 +                                      uint32_t finger_count,
 +                                      base::TimeTicks timestamp,
 +                                      int device_id) {
-+  // Cros compatibility: Weston owns libinput, so Ash cannot consume its
-+  // native gesture stream. Preserve compositor three and four-finger swipes as
-+  // the same finger-counted scroll events emitted by ChromeOS evdev.
++  // Cros compatibility: the host compositor owns libinput in a nested Wayland
++  // session, so Ash cannot consume its native gesture stream. Preserve
++  // compositor three and four-finger swipes as the same finger-counted scroll
++  // events emitted by ChromeOS evdev.
 +  ScrollEvent event(event_type, pointer_location_, pointer_location_, timestamp,
 +                    pointer_flags_, delta.x(), delta.y(), delta.x(), delta.y(),
 +                    finger_count);
@@ -674,11 +335,11 @@ index 5a3773742a97..2f6281a16179 100644
                                        const gfx::Vector2dF& delta,
                                        base::TimeTicks timestamp,
 diff --git a/ui/ozone/platform/wayland/host/wayland_event_source.h b/ui/ozone/platform/wayland/host/wayland_event_source.h
-index 04fce496547c..b3abbaa5de8e 100644
+index 2ae4b82c1e..dd0d24c280 100644
 --- a/ui/ozone/platform/wayland/host/wayland_event_source.h
 +++ b/ui/ozone/platform/wayland/host/wayland_event_source.h
-@@ -173,6 +173,11 @@ class WaylandEventSource : public PlatformEventSource,
-   const WaylandWindow* GetTouchTarget(PointerId id) const override;
+@@ -181,6 +181,11 @@ class WaylandEventSource : public PlatformEventSource,
+   void CancelActiveTouches(base::TimeTicks timestamp);
  
    // WaylandZwpPointerGesture::Delegate:
 +  void OnSwipeEvent(EventType event_type,
@@ -690,11 +351,11 @@ index 04fce496547c..b3abbaa5de8e 100644
                      const gfx::Vector2dF& delta,
                      base::TimeTicks timestamp,
 diff --git a/ui/ozone/platform/wayland/host/wayland_zwp_pointer_gestures.cc b/ui/ozone/platform/wayland/host/wayland_zwp_pointer_gestures.cc
-index c41e15d5c1f4..f14809cd1271 100644
+index 8823f37fff..ba349573bd 100644
 --- a/ui/ozone/platform/wayland/host/wayland_zwp_pointer_gestures.cc
 +++ b/ui/ozone/platform/wayland/host/wayland_zwp_pointer_gestures.cc
 @@ -69,6 +69,15 @@ void WaylandZwpPointerGestures::Init() {
-   DCHECK(connection_->seat()->pointer());
+   CHECK(connection_->seat()->pointer(), base::NotFatalUntil::M163);
    wl_pointer* pointer = connection_->seat()->pointer()->wl_object();
  
 +  swipe_.reset(zwp_pointer_gestures_v1_get_swipe_gesture(obj_.get(), pointer));
@@ -759,7 +420,7 @@ index c41e15d5c1f4..f14809cd1271 100644
  void WaylandZwpPointerGestures::OnPinchBegin(
      void* data,
 diff --git a/ui/ozone/platform/wayland/host/wayland_zwp_pointer_gestures.h b/ui/ozone/platform/wayland/host/wayland_zwp_pointer_gestures.h
-index 294f40e247f3..8491fe92e26e 100644
+index 294f40e247..8491fe92e2 100644
 --- a/ui/ozone/platform/wayland/host/wayland_zwp_pointer_gestures.h
 +++ b/ui/ozone/platform/wayland/host/wayland_zwp_pointer_gestures.h
 @@ -50,6 +50,27 @@ class WaylandZwpPointerGestures
@@ -819,7 +480,7 @@ index 294f40e247f3..8491fe92e26e 100644
    // |event_type| is one of EventType::kGesturePinch### members.
    // |delta| is empty on the BEGIN and END, and shows the movement of the centre
 diff --git a/ui/ozone/platform/wayland/host/wayland_zwp_pointer_gestures_unittest.cc b/ui/ozone/platform/wayland/host/wayland_zwp_pointer_gestures_unittest.cc
-index 8cf409ac4f20..066cae2e02c1 100644
+index 8cf409ac4f..066cae2e02 100644
 --- a/ui/ozone/platform/wayland/host/wayland_zwp_pointer_gestures_unittest.cc
 +++ b/ui/ozone/platform/wayland/host/wayland_zwp_pointer_gestures_unittest.cc
 @@ -41,8 +41,9 @@ class PinchEventScaleRecorder : public PlatformEventObserver {
@@ -880,7 +541,7 @@ index 8cf409ac4f20..066cae2e02c1 100644
  TEST_F(WaylandPointerGesturesTest, HoldEventCancelsFling) {
    // Enter cursor to surface.
 diff --git a/ui/ozone/platform/wayland/test/test_wp_pointer_gestures.cc b/ui/ozone/platform/wayland/test/test_wp_pointer_gestures.cc
-index b521b68a8165..efde02f0b865 100644
+index b521b68a81..efde02f0b8 100644
 --- a/ui/ozone/platform/wayland/test/test_wp_pointer_gestures.cc
 +++ b/ui/ozone/platform/wayland/test/test_wp_pointer_gestures.cc
 @@ -14,6 +14,8 @@ namespace wl {
@@ -922,7 +583,7 @@ index b521b68a8165..efde02f0b865 100644
 +
  }  // namespace wl
 diff --git a/ui/ozone/platform/wayland/test/test_wp_pointer_gestures.h b/ui/ozone/platform/wayland/test/test_wp_pointer_gestures.h
-index 1c24f761b2c3..c641376e2ffb 100644
+index 1c24f761b2..c641376e2f 100644
 --- a/ui/ozone/platform/wayland/test/test_wp_pointer_gestures.h
 +++ b/ui/ozone/platform/wayland/test/test_wp_pointer_gestures.h
 @@ -14,6 +14,14 @@ struct wl_resource;
