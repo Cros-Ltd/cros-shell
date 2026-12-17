@@ -1,7 +1,2 @@
 # Manifestos: SERIES lista faixas por origem (nomes mandados pelo plano).
 patches/SERIES*
-# Temporario (lote rebase remove): hunks do gerenciador de pacotes nativo do
-# Arch em 0032/0034, marcados SOLTAR em patches/TRIAGE.md. O codigo sai, nao
-# eh renomeado.
-patches/*/0032-*.patch
-patches/*/0034-*.patch
