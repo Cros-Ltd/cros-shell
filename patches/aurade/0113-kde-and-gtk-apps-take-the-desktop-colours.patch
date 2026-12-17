@@ -1,211 +1,18 @@
-diff --git a/chrome/browser/apps/app_service/publishers/crostini_apps.cc b/chrome/browser/apps/app_service/publishers/crostini_apps.cc
-index a4963438f3c9..f3e213ba8891 100644
---- a/chrome/browser/apps/app_service/publishers/crostini_apps.cc
-+++ b/chrome/browser/apps/app_service/publishers/crostini_apps.cc
-@@ -25,6 +25,7 @@
- #include "base/files/file_path.h"
- #include "base/files/file_path_watcher.h"
- #include "base/files/file_util.h"
-+#include "base/files/important_file_writer.h"
- #include "base/json/json_reader.h"
- #include "base/process/launch.h"
- #include "base/strings/string_number_conversions.h"
-@@ -49,10 +50,10 @@
- #include "third_party/skia/include/core/SkBitmap.h"
- #include "third_party/skia/include/core/SkColor.h"
- #include "ui/base/window_open_disposition.h"
--#include "ui/gfx/codec/png_codec.h"
- #include "ui/display/display.h"
- #include "ui/display/screen.h"
- #include "ui/display/types/display_constants.h"
-+#include "ui/gfx/codec/png_codec.h"
- 
- namespace {
- 
-@@ -77,6 +78,8 @@ constexpr char kCrosHostVmName[] = "cros-host";
- constexpr char kCrosHostContainerName[] = "host";
- constexpr char kCrosHostWaylandSocket[] = "wayland-0";
- constexpr char kCrosNestedWestonPath[] = "/usr/bin/weston";
-+constexpr char kCrosKdePlatformTheme[] =
-+    "/usr/lib/qt6/plugins/platformthemes/KDEPlasmaPlatformTheme6.so";
- 
- using apps::CrosHostDesktopApp;
- 
-@@ -846,6 +849,109 @@ std::vector<CrosHostDesktopApp> ScanCrosHostDesktopApps() {
-   return apps;
- }
- 
-+// The environment a host application starts in, on top of Ash's own.
-+base::EnvironmentMap CrosHostAppEnvironment(
-+    base::Environment& environment,
-+    const std::string& wayland_display) {
-+  base::EnvironmentMap env;
-+  env["WAYLAND_DISPLAY"] = wayland_display;
-+  env["GDK_BACKEND"] = "wayland";
-+  // Cros compatibility: X11 applications reach exo through
-+  // xwayland-satellite, which the session starts on this display once exo is
-+  // up. Without it an X11-only application had nowhere to draw and exited.
-+  if (std::optional<std::string> x11_display =
-+          environment.GetVar("CROS_HOST_APP_X11_DISPLAY");
-+      x11_display && !x11_display->empty()) {
-+    env["DISPLAY"] = *x11_display;
-+  }
-+  env["QT_QPA_PLATFORM"] = "wayland";
-+  // Cros compatibility: with no platform theme Qt drew every application in
-+  // its light default whatever the desktop was. KDE's own theme, when
-+  // plasma-integration is installed, reads the colours, fonts and icons Ash
-+  // writes for this session and follows them as they change; Qt's portal
-+  // theme only knows light from dark. A theme the session already chose,
-+  // such as qt6ct, is kept.
-+  if (!environment.HasVar("QT_QPA_PLATFORMTHEME")) {
-+    env["QT_QPA_PLATFORMTHEME"] =
-+        base::PathExists(base::FilePath(kCrosKdePlatformTheme))
-+            ? "kde"
-+            : "xdgdesktopportal";
-+  }
-+  // Cros compatibility: Qt's own Fusion style is its oldest look. Breeze,
-+  // when installed, is the modern one and still takes its colours from the
-+  // desktop. A style the session already chose is kept.
-+  if (!environment.HasVar("QT_STYLE_OVERRIDE") &&
-+      base::PathExists(
-+          base::FilePath("/usr/lib/qt6/plugins/styles/breeze6.so"))) {
-+    env["QT_STYLE_OVERRIDE"] = "Breeze";
-+  }
-+  // Cros compatibility: Ash writes this session's kdeglobals under the
-+  // runtime directory, and Cros ships Breeze's settings beside the system
-+  // defaults, so both go ahead of them. The user's own ~/.config is still
-+  // read before any of these.
-+  std::string config_dirs = "/usr/share/cros/xdg:";
-+  if (std::optional<std::string> runtime_dir =
-+          environment.GetVar("XDG_RUNTIME_DIR");
-+      runtime_dir && !runtime_dir->empty()) {
-+    config_dirs = *runtime_dir + "/cros/xdg:" + config_dirs;
-+  }
-+  std::optional<std::string> system_config_dirs =
-+      environment.GetVar("XDG_CONFIG_DIRS");
-+  config_dirs += system_config_dirs && !system_config_dirs->empty()
-+                     ? *system_config_dirs
-+                     : std::string("/etc/xdg");
-+  env["XDG_CONFIG_DIRS"] = config_dirs;
-+  // Cros compatibility: open and save dialogs go through the desktop
-+  // portal, which Ash answers with the Cros Files picker, so KDE, GTK and
-+  // Firefox ask for files the way the rest of the desktop does.
-+  env["PLASMA_INTEGRATION_USE_PORTAL"] = "1";
-+  env["GTK_USE_PORTAL"] = "1";
-+  env["SDL_VIDEODRIVER"] = "wayland";
-+  env["MOZ_ENABLE_WAYLAND"] = "1";
-+  env["NO_AT_BRIDGE"] = "1";
-+  env["XDG_CURRENT_DESKTOP"] = "Cros";
-+  env["XDG_SESSION_DESKTOP"] = "cros";
-+  env["DESKTOP_SESSION"] = "cros";
-+  return env;
-+}
-+
-+// Cros compatibility: the Files app opens files in Linux applications
-+// through its file service, a user service that has none of this session's
-+// display or bus. It reads them from here, so an application it starts lands
-+// on this desktop in the environment the launcher would have given it.
-+void WriteCrosAppEnvironmentOnThread() {
-+  auto environment = base::Environment::Create();
-+  std::optional<std::string> runtime_dir =
-+      environment->GetVar("XDG_RUNTIME_DIR");
-+  if (!runtime_dir || runtime_dir->empty()) {
-+    return;
-+  }
-+  base::EnvironmentMap env = CrosHostAppEnvironment(
-+      *environment, ChooseCrosHostWaylandDisplay(*environment));
-+  for (const std::string& name : {std::string("DBUS_SESSION_BUS_ADDRESS"),
-+                                 std::string("XDG_RUNTIME_DIR"),
-+                                 std::string("XDG_SESSION_TYPE")}) {
-+    if (std::optional<std::string> value = environment->GetVar(name);
-+        value && !value->empty()) {
-+      env[name] = *value;
-+    }
-+  }
-+  std::string contents =
-+      "# Written by Ash: what Linux applications start with on this "
-+      "desktop.\n";
-+  for (const auto& [name, value] : env) {
-+    if (value.find('\n') == std::string::npos) {
-+      contents += name + "=" + value + "\n";
-+    }
-+  }
-+  const base::FilePath dir = base::FilePath(*runtime_dir).Append("cros");
-+  if (!base::CreateDirectory(dir) ||
-+      !base::ImportantFileWriter::WriteFileAtomically(
-+          dir.Append("app-environment"), contents)) {
-+    LOG(ERROR) << "Cros could not write the application environment";
-+  }
-+}
-+
- void LaunchCrosHostAppOnThread(std::string command) {
-   auto environment = base::Environment::Create();
- 
-@@ -879,38 +985,7 @@ void LaunchCrosHostAppOnThread(std::string command) {
-       home && !home->empty()) {
-     options.current_directory = base::FilePath(*home);
-   }
--  options.environment["WAYLAND_DISPLAY"] = wayland_display;
--  options.environment["GDK_BACKEND"] = "wayland";
--  // Cros compatibility: X11 applications reach exo through
--  // xwayland-satellite, which the session starts on this display once exo is
--  // up. Without it an X11-only application had nowhere to draw and exited.
--  if (std::optional<std::string> x11_display =
--          environment->GetVar("CROS_HOST_APP_X11_DISPLAY");
--      x11_display && !x11_display->empty()) {
--    options.environment["DISPLAY"] = *x11_display;
--  }
--  options.environment["QT_QPA_PLATFORM"] = "wayland";
--  // Cros compatibility: with no platform theme Qt drew every application in
--  // its light default whatever the desktop was. Its portal theme reads the
--  // same light or dark setting GTK does. A theme the session already chose,
--  // such as qt6ct, is kept.
--  if (!environment->HasVar("QT_QPA_PLATFORMTHEME")) {
--    options.environment["QT_QPA_PLATFORMTHEME"] = "xdgdesktopportal";
--  }
--  // Cros compatibility: Qt's own Fusion style is its oldest look. Breeze,
--  // when installed, is the modern one and still takes its colours from the
--  // desktop. A style the session already chose is kept.
--  if (!environment->HasVar("QT_STYLE_OVERRIDE") &&
--      base::PathExists(
--          base::FilePath("/usr/lib/qt6/plugins/styles/breeze6.so"))) {
--    options.environment["QT_STYLE_OVERRIDE"] = "Breeze";
--  }
--  options.environment["SDL_VIDEODRIVER"] = "wayland";
--  options.environment["MOZ_ENABLE_WAYLAND"] = "1";
--  options.environment["NO_AT_BRIDGE"] = "1";
--  options.environment["XDG_CURRENT_DESKTOP"] = "Cros";
--  options.environment["XDG_SESSION_DESKTOP"] = "cros";
--  options.environment["DESKTOP_SESSION"] = "cros";
-+  options.environment = CrosHostAppEnvironment(*environment, wayland_display);
-   // Cros compatibility: the language and the GPU are the session's. Both
-   // were pinned here once (C.UTF-8, and software GL with GTK's cairo
-   // renderer), which opened every application in English and drew Firefox on
-@@ -972,6 +1047,9 @@ CrostiniApps::~CrostiniApps() {
- void CrostiniApps::Initialize() {
-   GuestOSApps::Initialize();
-   if (!base::SysInfo::IsRunningOnChromeOS()) {
-+    base::ThreadPool::PostTask(
-+        FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
-+        base::BindOnce(&WriteCrosAppEnvironmentOnThread));
-     RefreshCrosHostApps();
-     cros_host_apps_watcher_ = base::SequenceBound<CrosHostAppsWatcher>(
-         base::ThreadPool::CreateSequencedTaskRunner(
 diff --git a/chrome/browser/ash/dbus/BUILD.gn b/chrome/browser/ash/dbus/BUILD.gn
-index 7ebfe97a9f92..18463267cb9c 100644
+index 7611629d8e..7421740887 100644
 --- a/chrome/browser/ash/dbus/BUILD.gn
 +++ b/chrome/browser/ash/dbus/BUILD.gn
-@@ -28,6 +28,8 @@ static_library("dbus") {
+@@ -26,6 +26,8 @@ static_library("dbus") {
+     "cryptohome_key_delegate_service_provider.h",
+     "desktop_appearance_service.cc",
      "desktop_appearance_service.h",
-     "desktop_notification_service.cc",
-     "desktop_notification_service.h",
 +    "desktop_theme_exporter.cc",
 +    "desktop_theme_exporter.h",
      "dlp_files_policy_service_provider.cc",
      "dlp_files_policy_service_provider.h",
      "drive_file_stream_service_provider.cc",
 diff --git a/chrome/browser/ash/dbus/desktop_appearance_service.cc b/chrome/browser/ash/dbus/desktop_appearance_service.cc
-index 0b02f16cbba8..bb80113d9fef 100644
+index c8c3053a26..e51dd02ccf 100644
 --- a/chrome/browser/ash/dbus/desktop_appearance_service.cc
 +++ b/chrome/browser/ash/dbus/desktop_appearance_service.cc
 @@ -8,10 +8,13 @@
@@ -247,7 +54,7 @@ index 0b02f16cbba8..bb80113d9fef 100644
        kServiceName, dbus::Bus::REQUIRE_PRIMARY_ALLOW_REPLACEMENT,
        base::BindOnce(&DesktopAppearanceServiceHost::OnOwnership,
 diff --git a/chrome/browser/ash/dbus/desktop_appearance_service.h b/chrome/browser/ash/dbus/desktop_appearance_service.h
-index af0c1bae6aaa..248f3e218bb2 100644
+index f0ae7781f0..ceb55027a5 100644
 --- a/chrome/browser/ash/dbus/desktop_appearance_service.h
 +++ b/chrome/browser/ash/dbus/desktop_appearance_service.h
 @@ -31,6 +31,8 @@ class MessageWriter;
@@ -269,7 +76,7 @@ index af0c1bae6aaa..248f3e218bb2 100644
  
 diff --git a/chrome/browser/ash/dbus/desktop_theme_exporter.cc b/chrome/browser/ash/dbus/desktop_theme_exporter.cc
 new file mode 100644
-index 000000000000..4e5b3caef62a
+index 0000000000..42e916505c
 --- /dev/null
 +++ b/chrome/browser/ash/dbus/desktop_theme_exporter.cc
 @@ -0,0 +1,422 @@
@@ -697,7 +504,7 @@ index 000000000000..4e5b3caef62a
 +}  // namespace ash
 diff --git a/chrome/browser/ash/dbus/desktop_theme_exporter.h b/chrome/browser/ash/dbus/desktop_theme_exporter.h
 new file mode 100644
-index 000000000000..62eef7612286
+index 0000000000..87d7da5941
 --- /dev/null
 +++ b/chrome/browser/ash/dbus/desktop_theme_exporter.h
 @@ -0,0 +1,132 @@
