@@ -1,5 +1,5 @@
 diff --git a/ash/session/session_controller_impl.cc b/ash/session/session_controller_impl.cc
-index d797ccc4c727..3e1d8a6769a5 100644
+index d797ccc4c7..457b3693fa 100644
 --- a/ash/session/session_controller_impl.cc
 +++ b/ash/session/session_controller_impl.cc
 @@ -26,9 +26,14 @@
@@ -181,7 +181,7 @@ index d797ccc4c727..3e1d8a6769a5 100644
      // before OnActiveUserPrefServiceChanged(), so defer notifying the
      // observers until the sign in prefs are received.
 diff --git a/chrome/browser/ash/dbus/ash_dbus_helper.cc b/chrome/browser/ash/dbus/ash_dbus_helper.cc
-index 6d00b56f698d..65ce1c51a7e1 100644
+index 6d00b56f69..9bfe80fcd9 100644
 --- a/chrome/browser/ash/dbus/ash_dbus_helper.cc
 +++ b/chrome/browser/ash/dbus/ash_dbus_helper.cc
 @@ -4,13 +4,19 @@
@@ -309,10 +309,10 @@ index 6d00b56f698d..65ce1c51a7e1 100644
    // Depends on `DlcserviceClient`.
    language_packs::LanguagePackManager::Shutdown();
 diff --git a/chrome/browser/ash/login/session/user_session_manager.cc b/chrome/browser/ash/login/session/user_session_manager.cc
-index 5a5b2952ff91..fd92cf322878 100644
+index 871896bf9d..652ab4e847 100644
 --- a/chrome/browser/ash/login/session/user_session_manager.cc
 +++ b/chrome/browser/ash/login/session/user_session_manager.cc
-@@ -439,6 +439,21 @@ bool IsOnlineSignin(const UserContext& user_context) {
+@@ -438,6 +438,21 @@ bool IsOnlineSignin(const UserContext& user_context) {
           user_context.GetAuthFlow() == UserContext::AUTH_FLOW_GAIA_WITHOUT_SAML;
  }
  
@@ -334,7 +334,7 @@ index 5a5b2952ff91..fd92cf322878 100644
  // Stores the information about the challenge-response keys, that were used for
  // authentication, persistently in the known_user database for future
  // authentication attempts.
-@@ -1163,8 +1178,10 @@ void UserSessionManager::OnSessionRestoreStateChanged(
+@@ -1160,8 +1175,10 @@ void UserSessionManager::OnSessionRestoreStateChanged(
    // Otherwise, auth token dependent code would be in an invalid state.
    // Important piece such as policy code might be broken because of this and
    // subject to an exploit. See http://crbug.com/41292933.
@@ -346,7 +346,7 @@ index 5a5b2952ff91..fd92cf322878 100644
      SYSLOG(ERROR)
          << "Session restore failed for online sign-in, terminating session.";
      session_manager::SessionManager::Get()->RequestSignOut();
-@@ -1491,7 +1508,8 @@ void UserSessionManager::InitProfilePreferences(
+@@ -1488,7 +1505,8 @@ void UserSessionManager::InitProfilePreferences(
      }
    }
  
@@ -356,7 +356,7 @@ index 5a5b2952ff91..fd92cf322878 100644
      // Get the Gaia ID from the user context. This may not be available when
      // unlocking a previously opened profile, or when creating a supervised
      // user. However, in these cases the gaia_id should be already available in
-@@ -1794,7 +1812,8 @@ void UserSessionManager::FinalizePrepareProfile(Profile* profile) {
+@@ -1791,7 +1809,8 @@ void UserSessionManager::FinalizePrepareProfile(Profile* profile) {
    TRACE_EVENT0("login", "UserSessionManager::FinalizePrepareProfile");
    user_manager::UserManager* user_manager = user_manager::UserManager::Get();
    user_manager::User* user = ProfileHelper::Get()->GetUserByProfile(profile);
@@ -367,10 +367,10 @@ index 5a5b2952ff91..fd92cf322878 100644
      if (auth_flow == UserContext::AUTH_FLOW_GAIA_WITH_SAML ||
          auth_flow == UserContext::AUTH_FLOW_GAIA_WITHOUT_SAML) {
 diff --git a/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc b/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
-index 5522cb45648a..50cd156e84e8 100644
+index c3f97b3386..3d359efcfb 100644
 --- a/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
 +++ b/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
-@@ -352,12 +352,6 @@ void ApplySigninProfileModifications(Profile* profile) {
+@@ -350,12 +350,6 @@ void ApplySigninProfileModifications(Profile* profile) {
  }
  
  #if !defined(USE_REAL_DBUS_CLIENTS)
@@ -383,7 +383,7 @@ index 5522cb45648a..50cd156e84e8 100644
  chromeos::FakePowerManagerClient* FakePowerManagerClient() {
    chromeos::FakePowerManagerClient* fake_power_manager_client =
        chromeos::FakePowerManagerClient::Get();
-@@ -372,8 +366,12 @@ void FakeShutdownSignal() {
+@@ -370,8 +364,12 @@ void FakeShutdownSignal() {
  }
  
  void InstallFakeShutdownCalls() {
@@ -399,7 +399,7 @@ index 5522cb45648a..50cd156e84e8 100644
        base::BindOnce(&FakeShutdownSignal));
  }
 diff --git a/chrome/browser/ash/settings/device_settings_service.cc b/chrome/browser/ash/settings/device_settings_service.cc
-index 320db788cd41..2771126456ba 100644
+index 320db788cd..08cf2e3c6b 100644
 --- a/chrome/browser/ash/settings/device_settings_service.cc
 +++ b/chrome/browser/ash/settings/device_settings_service.cc
 @@ -14,6 +14,7 @@
@@ -560,7 +560,7 @@ index 320db788cd41..2771126456ba 100644
  
  void DeviceSettingsService::RunPendingOwnershipStatusCallbacks() {
 diff --git a/chrome/browser/sessions/exit_type_service.cc b/chrome/browser/sessions/exit_type_service.cc
-index aa73bc30f7ff..b43d82eee787 100644
+index d232921ba8..fd5d5433f1 100644
 --- a/chrome/browser/sessions/exit_type_service.cc
 +++ b/chrome/browser/sessions/exit_type_service.cc
 @@ -5,8 +5,10 @@
@@ -619,7 +619,7 @@ index aa73bc30f7ff..b43d82eee787 100644
    profile_->GetPrefs()->SetString(prefs::kSessionExitType,
                                    kPrefExitTypeCrashed);
 diff --git a/chromeos/ash/components/dbus/session_manager/session_manager_client.cc b/chromeos/ash/components/dbus/session_manager/session_manager_client.cc
-index b041a39588ab..2aada6292eec 100644
+index 5a236bdafa..920cfce701 100644
 --- a/chromeos/ash/components/dbus/session_manager/session_manager_client.cc
 +++ b/chromeos/ash/components/dbus/session_manager/session_manager_client.cc
 @@ -30,6 +30,7 @@
@@ -628,9 +628,9 @@ index b041a39588ab..2aada6292eec 100644
  #include "base/strings/string_view_util.h"
 +#include "base/threading/thread.h"
  #include "base/unguessable_token.h"
- #include "chromeos/ash/components/dbus/arc/arc.pb.h"
  #include "chromeos/ash/components/dbus/cryptohome/rpc.pb.h"
-@@ -71,6 +72,15 @@ const size_t kSharedMemoryDataSizeLimit = 10 * 1024 * 1024;
+ #include "chromeos/ash/components/dbus/login_manager/login_screen_storage.pb.h"
+@@ -63,6 +64,15 @@ const size_t kSharedMemoryDataSizeLimit = 10 * 1024 * 1024;
  // Copy of values from login_manager::SessionManagerImpl.
  // TODO(crbug.com/40071048): Move to system_api/dbus/service_constants.h
  constexpr char kStopping[] = "stopping";
@@ -646,7 +646,7 @@ index b041a39588ab..2aada6292eec 100644
  
  // Helper to get the enum type of RetrievePolicyResponseType based on error
  // name.
-@@ -126,8 +136,9 @@ base::ScopedFD CreateSharedMemoryRegionFDWithData(const std::string& data) {
+@@ -118,8 +128,9 @@ base::ScopedFD CreateSharedMemoryRegionFDWithData(const std::string& data) {
    }
    auto region = base::WritableSharedMemoryRegion::Create(data.size());
    base::WritableSharedMemoryMapping mapping = region.Map();
@@ -657,7 +657,7 @@ index b041a39588ab..2aada6292eec 100644
    mapping.GetMemoryAsSpan<uint8_t>().copy_from(base::as_byte_span(data));
    return base::WritableSharedMemoryRegion::TakeHandleForSerialization(
               std::move(region))
-@@ -148,15 +159,18 @@ bool ReadSecretFromSharedMemory(base::ScopedFD fd,
+@@ -140,15 +151,18 @@ bool ReadSecretFromSharedMemory(base::ScopedFD fd,
    auto platform_region(base::subtle::PlatformSharedMemoryRegion::Take(
        std::move(fd), base::subtle::PlatformSharedMemoryRegion::Mode::kReadOnly,
        secret_size, base::UnguessableToken::Create()));
@@ -679,7 +679,7 @@ index b041a39588ab..2aada6292eec 100644
    secret->resize(secret_size);
    base::span<uint8_t>(*secret).copy_from_nonoverlapping(
        mapping.GetMemoryAsSpan<const uint8_t>());
-@@ -185,7 +199,14 @@ class SessionManagerClientImpl : public SessionManagerClient {
+@@ -177,7 +191,14 @@ class SessionManagerClientImpl : public SessionManagerClient {
    SessionManagerClientImpl(const SessionManagerClientImpl&) = delete;
    SessionManagerClientImpl& operator=(const SessionManagerClientImpl&) = delete;
  
@@ -695,7 +695,7 @@ index b041a39588ab..2aada6292eec 100644
  
    // SessionManagerClient overrides:
    void AddObserver(Observer* observer) override {
-@@ -210,8 +231,9 @@ class SessionManagerClientImpl : public SessionManagerClient {
+@@ -202,8 +223,9 @@ class SessionManagerClientImpl : public SessionManagerClient {
    void EmitLoginPromptVisible() override {
      SimpleMethodCallToSessionManager(
          login_manager::kSessionManagerEmitLoginPromptVisible);
@@ -706,7 +706,7 @@ index b041a39588ab..2aada6292eec 100644
    }
  
    void EmitAshInitialized() override {
-@@ -735,6 +757,24 @@ class SessionManagerClientImpl : public SessionManagerClient {
+@@ -670,6 +692,24 @@ class SessionManagerClientImpl : public SessionManagerClient {
                         weak_ptr_factory_.GetWeakPtr()));
    }
  
@@ -731,7 +731,7 @@ index b041a39588ab..2aada6292eec 100644
   private:
    // Makes a method call to the session manager with no arguments and no
    // response.
-@@ -952,8 +992,9 @@ class SessionManagerClientImpl : public SessionManagerClient {
+@@ -887,8 +927,9 @@ class SessionManagerClientImpl : public SessionManagerClient {
      }
      const bool success = base::StartsWith(result_string, "success",
                                            base::CompareCase::INSENSITIVE_ASCII);
@@ -742,7 +742,7 @@ index b041a39588ab..2aada6292eec 100644
    }
  
    // Called when the property change complete signal is received.
-@@ -966,20 +1007,23 @@ class SessionManagerClientImpl : public SessionManagerClient {
+@@ -901,20 +942,23 @@ class SessionManagerClientImpl : public SessionManagerClient {
      }
      const bool success = base::StartsWith(result_string, "success",
                                            base::CompareCase::INSENSITIVE_ASCII);
@@ -768,8 +768,8 @@ index b041a39588ab..2aada6292eec 100644
 +    }
    }
  
-   void ArcInstanceStoppedReceived(dbus::Signal* signal) {
-@@ -1176,6 +1220,8 @@ class SessionManagerClientImpl : public SessionManagerClient {
+   void SessionStateChanged(dbus::Signal* signal) {
+@@ -1098,6 +1142,8 @@ class SessionManagerClientImpl : public SessionManagerClient {
    }
  
    raw_ptr<dbus::ObjectProxy> session_manager_proxy_ = nullptr;
@@ -778,7 +778,7 @@ index b041a39588ab..2aada6292eec 100644
    std::unique_ptr<chromeos::BlockingMethodCaller> blocking_method_caller_;
    base::ObserverList<Observer> observers_{
        SessionManagerClient::kObserverListPolicy};
-@@ -1200,8 +1246,18 @@ SessionManagerClient::~SessionManagerClient() {
+@@ -1122,8 +1168,18 @@ SessionManagerClient::~SessionManagerClient() {
  
  // static
  void SessionManagerClient::Initialize(dbus::Bus* bus) {
@@ -800,7 +800,7 @@ index b041a39588ab..2aada6292eec 100644
  
  // static
 diff --git a/device/bluetooth/floss/floss_features.cc b/device/bluetooth/floss/floss_features.cc
-index 14dd8b0bd848..0f801c51a8f0 100644
+index 14dd8b0bd8..8ecaa92250 100644
 --- a/device/bluetooth/floss/floss_features.cc
 +++ b/device/bluetooth/floss/floss_features.cc
 @@ -40,6 +40,14 @@ static bool IsDeviceLaunchedFloss() {
