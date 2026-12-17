@@ -260,6 +260,10 @@ Feito no lote R3 (overlaps c/ neolacros, só o que NEO não tem):
 `aurade/0112` = fallback `PrimaryProfile()` (lookup→shelf profile)
 sob o matching `xdg:` do NEO 0007 (160: SessionManager +
 BrowserContextHelper); o item de shelf em si é do NEO.
+`aurade/0117` = manager wp_cursor_shape REAL (shape→`Pointer::
+SetCursorType`); include/dep/global do NEO 0001 reaproveitados e o
+stub record-only do NEO removido (2 globais p/ a msm interface não
+coexistem; sem o 0117 o cursor nunca mudava).
 Falta escrever (originais AuraDE entre parênteses):
 - `cros/0024` (AUR 0024): power via logind D-Bus (hoje chama systemctl).
 - `cros/0033` (AUR 0033): `org.cros.HostBridge.Packages` → NotSupported (stub MVP).
