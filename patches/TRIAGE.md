@@ -250,11 +250,16 @@ pacotes via backend plugável (`/usr/bin/cros-system-helper`, override por
 título "Install package"; sem helper = no-op). Pré-requisito de
 `aurade/0032` (posição em SERIES: logo antes de 0032). Depende do
 system-helper (Task 5) para a instalação real.
+Feito no lote R2: `cros/0051` (neutro de AUR 0051): paleta do Files →
+Cros — mesmos roles `--cros-sys-*`, valores da tabela do tema Cros
+(`cros-themes` gen_cros_themes.py: primary azul #0b57d0/#a8c7fa,
+secondary ciano, tertiary verde); mesma estrutura/seletor do original.
+Pré-requisito de `aurade/0054` (posição em SERIES: logo antes de 0054;
+hunks css de 0054/0056/0057/0060/0073/0076 ancoram nele).
 Falta escrever (originais AuraDE entre parênteses):
 - `cros/0024` (AUR 0024): power via logind D-Bus (hoje chama systemctl).
 - `cros/0033` (AUR 0033): `org.cros.HostBridge.Packages` → NotSupported (stub MVP).
 - `cros/0035` (AUR 0035): paleta/tipo Cros (`font_family_cros_*`).
-- `cros/0051` (AUR 0051): paleta do Files → Cros.
 - `cros/0096` (AUR 0096): about + wallpapers Cros (sem pacman/Arch).
 - `cros/0129` (AUR 0129): instalar apps via HostBridge.Packages (stub MVP).
 - `cros/0139` (AUR 0139): marca AuraDE → Cros nos .grd/.grdp.

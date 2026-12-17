@@ -1,0 +1,124 @@
+diff --git a/ui/file_manager/file_manager/foreground/css/file_manager.css b/ui/file_manager/file_manager/foreground/css/file_manager.css
+index 89f4597d01..7eaf2220a0 100644
+--- a/ui/file_manager/file_manager/foreground/css/file_manager.css
++++ b/ui/file_manager/file_manager/foreground/css/file_manager.css
+@@ -2173,3 +2173,119 @@ files-tooltip:not(:defined) {
+   background-color: var(--cros-sys-app_base);
+   border-top: 1px solid var(--cros-sys-separator);
+ }
++
++/* Cros: the Files app, in Cros's colours rather than ChromeOS's.
++ *
++ * Files names no colour of its own. Every surface, every pill, every focus
++ * ring reads a --cros-sys-* custom property, and chrome://theme/colors.css
++ * fills those in from the ChromeOS palette at runtime. Redefining the
++ * properties therefore retints the entire app at once, including the parts
++ * that live inside shadow roots, because custom properties inherit through
++ * shadow boundaries. Not one component is touched here.
++ *
++ * The selector is not decoration. Chromium's token generators emit
++ * "html:not(body)", which is specificity (0,1,1); a plain ":root" is (0,1,0)
++ * and loses to it, silently, leaving the app looking exactly as it did. That
++ * was the first attempt. Matching the selector and relying on this stylesheet
++ * being linked after colors.css in main.html is what actually wins. "body" is
++ * listed too so that anything scoped there is covered as well.
++ *
++ * The values are not invented. They are the Material 3 roles from the Cros
++ * session theme table (cros-themes' gen_cros_themes.py, the table the desktop
++ * theme is generated from): blue primary, cyan secondary, green tertiary.
++ * Files was the last surface on the system still wearing ChromeOS amber.
++ *
++ * Light sits in the bare block and dark in the media query, because the WebUI
++ * follows the system colour scheme. A role defined in only one of them would
++ * put one theme's ink on the other theme's paper.
++ */
++
++html:not(body),
++body {
++  --cros-sys-app_base: #fdfcfb;
++  --cros-sys-app_base_shaded: #eff2ef;
++  --cros-sys-base_elevated: #ffffff;
++  --cros-sys-dialog_container: #ffffff;
++  --cros-sys-surface1: #f1f4f9;
++  --cros-sys-surface_variant: #eaeff8;
++  --cros-sys-input_field_on_base: #e2eaf6;
++  --cros-sys-separator: rgba(31,31,31,0.14);
++  --cros-sys-outline: #747775;
++  --cros-sys-on_surface: #1f1f1f;
++  --cros-sys-on_surface_bodytext: #1f1f1f;
++  --cros-sys-on_surface_variant: #444746;
++  --cros-sys-primary: #0b57d0;
++  --cros-sys-on_primary: #ffffff;
++  --cros-sys-primary_container: #d3e3fd;
++  --cros-sys-on_primary_container: #041e49;
++  --cros-sys-inverse_primary: #a8c7fa;
++  --cros-sys-secondary: #00639b;
++  --cros-sys-secondary_container: #c2e7ff;
++  --cros-sys-on_secondary_container: #001d35;
++  --cros-sys-tertiary_container: #c4eed0;
++  --cros-sys-on_tertiary_container: #072711;
++  --cros-sys-error: #e12e4d;
++  --cros-sys-error_container: #ffdada;
++  --cros-sys-on_error_container: #920027;
++  --cros-sys-warning: #a26c00;
++  --cros-sys-progress: #0b57d0;
++  --cros-sys-illo: #0b57d0;
++  --cros-sys-focus_ring: #0b57d0;
++  --cros-sys-highlight_shape: #d3e3fd;
++  --cros-sys-highlight_text: #041e49;
++  --cros-sys-scrim: rgba(142,145,143,0.6);
++  --cros-sys-disabled: rgba(31,31,31,0.38);
++  --cros-sys-disabled_container: rgba(31,31,31,0.12);
++  --cros-sys-hover_on_subtle: rgba(31,31,31,0.06);
++  --cros-sys-pressed_on_subtle: rgba(31,31,31,0.12);
++  --cros-sys-hover_on_prominent: rgba(255,255,255,0.08);
++  --cros-sys-ripple_neutral_on_subtle: rgba(31,31,31,0.1);
++  --cros-sys-ripple_neutral_on_prominent: rgba(255,255,255,0.1);
++  --cros-sys-ripple_primary: rgba(124,172,248,0.32);
++}
++
++@media (prefers-color-scheme: dark) {
++  html:not(body),
++  body {
++    --cros-sys-app_base: #161818;
++    --cros-sys-app_base_shaded: #000000;
++    --cros-sys-base_elevated: #31343a;
++    --cros-sys-dialog_container: #31343a;
++    --cros-sys-surface1: #26272a;
++    --cros-sys-surface_variant: #2a2c31;
++    --cros-sys-input_field_on_base: #2e3137;
++    --cros-sys-separator: rgba(227,227,227,0.14);
++    --cros-sys-outline: #8e918f;
++    --cros-sys-on_surface: #e3e3e3;
++    --cros-sys-on_surface_bodytext: #e3e3e3;
++    --cros-sys-on_surface_variant: #c4c7c5;
++    --cros-sys-primary: #a8c7fa;
++    --cros-sys-on_primary: #062e6f;
++    --cros-sys-primary_container: #12305b;
++    --cros-sys-on_primary_container: #d3e3fd;
++    --cros-sys-inverse_primary: #0b57d0;
++    --cros-sys-secondary: #7fcfff;
++    --cros-sys-secondary_container: #004a77;
++    --cros-sys-on_secondary_container: #c2e7ff;
++    --cros-sys-tertiary_container: #0f5223;
++    --cros-sys-on_tertiary_container: #c4eed0;
++    --cros-sys-error: #ffb3b6;
++    --cros-sys-error_container: #332424;
++    --cros-sys-on_error_container: #ffb3b6;
++    --cros-sys-warning: #ffb94e;
++    --cros-sys-progress: #a8c7fa;
++    --cros-sys-illo: #a8c7fa;
++    --cros-sys-focus_ring: #a8c7fa;
++    --cros-sys-highlight_shape: #12305b;
++    --cros-sys-highlight_text: #d3e3fd;
++    --cros-sys-scrim: rgba(0,0,0,0.6);
++    --cros-sys-disabled: rgba(227,227,227,0.38);
++    --cros-sys-disabled_container: rgba(227,227,227,0.12);
++    --cros-sys-hover_on_subtle: rgba(253,252,251,0.1);
++    --cros-sys-pressed_on_subtle: rgba(227,227,227,0.12);
++    --cros-sys-hover_on_prominent: rgba(6,46,111,0.08);
++    --cros-sys-ripple_neutral_on_subtle: rgba(227,227,227,0.1);
++    --cros-sys-ripple_neutral_on_prominent: rgba(6,46,111,0.1);
++    --cros-sys-ripple_primary: rgba(76,141,246,0.32);
++  }
++}

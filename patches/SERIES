@@ -59,6 +59,7 @@ aurade/0049-files-copy-path.patch
 aurade/0050-files-paste-count.patch
 aurade/0052-files-no-blocking-stat-on-ui-thread.patch
 aurade/0053-files-type-icon-colour.patch
+cros/0051-files-cros-palette.patch
 aurade/0054-files-status-bar.patch
 aurade/0055-dbus-clients-fall-back-to-fakes.patch
 aurade/0056-files-status-bar-free-space.patch
