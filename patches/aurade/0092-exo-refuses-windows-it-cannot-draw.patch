@@ -1,5 +1,5 @@
 diff --git a/components/exo/display.cc b/components/exo/display.cc
-index 01dfc5cc7101..7838b166174a 100644
+index b41e5f26fe..ad380741da 100644
 --- a/components/exo/display.cc
 +++ b/components/exo/display.cc
 @@ -13,6 +13,7 @@
@@ -15,8 +15,8 @@ index 01dfc5cc7101..7838b166174a 100644
  #include "components/exo/toast_surface_manager.h"
  #include "components/exo/xdg_shell_surface.h"
 +#include "components/viz/common/gpu/raster_context_provider.h"
- #include "third_party/khronos/GLES2/gl2.h"
- #include "third_party/khronos/GLES2/gl2ext.h"
+ #include "third_party/angle/include/GLES2/gl2.h"
+ #include "third_party/angle/include/GLES2/gl2ext.h"
 +#include "ui/aura/env.h"
 +#include "ui/compositor/compositor.h"
  #include "ui/gfx/linux/client_native_pixmap_factory_dmabuf.h"
