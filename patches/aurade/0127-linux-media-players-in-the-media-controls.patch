@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/ash/dbus/BUILD.gn b/chrome/browser/ash/dbus/BUILD.gn
-index 18463267cb9c..d7b5133cff85 100644
+index 7421740887..c0afc35b11 100644
 --- a/chrome/browser/ash/dbus/BUILD.gn
 +++ b/chrome/browser/ash/dbus/BUILD.gn
-@@ -48,6 +48,8 @@ static_library("dbus") {
+@@ -46,6 +46,8 @@ static_library("dbus") {
      "machine_learning_decision_service_provider.h",
      "mojo_connection_service_provider.cc",
      "mojo_connection_service_provider.h",
@@ -11,7 +11,7 @@ index 18463267cb9c..d7b5133cff85 100644
      "polkit_agent_service.cc",
      "polkit_agent_service.h",
      "printers_service_provider.cc",
-@@ -201,6 +203,10 @@ static_library("dbus") {
+@@ -199,6 +201,10 @@ static_library("dbus") {
      "//device/bluetooth",
      "//extensions/common",
      "//mojo/public/cpp/bindings",
@@ -20,11 +20,11 @@ index 18463267cb9c..d7b5133cff85 100644
 +    "//services/media_session/public/mojom",
 +    "//services/network/public/cpp",
      "//services/network/public/mojom",
-     "//skia",
      "//third_party/boringssl",
+     "//ui/aura",
 diff --git a/chrome/browser/ash/dbus/mpris_media_bridge.cc b/chrome/browser/ash/dbus/mpris_media_bridge.cc
 new file mode 100644
-index 000000000000..d203af1c169c
+index 0000000000..9ef7cc4ca5
 --- /dev/null
 +++ b/chrome/browser/ash/dbus/mpris_media_bridge.cc
 @@ -0,0 +1,1240 @@
@@ -1270,7 +1270,7 @@ index 000000000000..d203af1c169c
 +}  // namespace ash
 diff --git a/chrome/browser/ash/dbus/mpris_media_bridge.h b/chrome/browser/ash/dbus/mpris_media_bridge.h
 new file mode 100644
-index 000000000000..a7067392058c
+index 0000000000..bf86f32534
 --- /dev/null
 +++ b/chrome/browser/ash/dbus/mpris_media_bridge.h
 @@ -0,0 +1,109 @@
@@ -1384,10 +1384,10 @@ index 000000000000..a7067392058c
 +
 +#endif  // CHROME_BROWSER_ASH_DBUS_MPRIS_MEDIA_BRIDGE_H_
 diff --git a/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc b/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
-index 9ca5d87b13b2..cdce693a4156 100644
+index 8aff6f5fe4..912df50c8c 100644
 --- a/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
 +++ b/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
-@@ -103,6 +103,7 @@
+@@ -104,6 +104,7 @@
  #include "chrome/browser/ash/dbus/lock_to_single_user_service_provider.h"
  #include "chrome/browser/ash/dbus/machine_learning_decision_service_provider.h"
  #include "chrome/browser/ash/dbus/mojo_connection_service_provider.h"
@@ -1395,7 +1395,7 @@ index 9ca5d87b13b2..cdce693a4156 100644
  #include "chrome/browser/ash/dbus/polkit_agent_service.h"
  #include "chrome/browser/ash/dbus/printers_service_provider.h"
  #include "chrome/browser/ash/dbus/proxy_resolution_service_provider.h"
-@@ -1726,6 +1727,14 @@ void ChromeBrowserMainPartsAsh::PostBrowserStart() {
+@@ -1707,6 +1708,14 @@ void ChromeBrowserMainPartsAsh::PostBrowserStart() {
          std::make_unique<mahi::MahiWebContentsManagerImpl>();
    }
  
@@ -1410,19 +1410,19 @@ index 9ca5d87b13b2..cdce693a4156 100644
    ChromeBrowserMainPartsLinux::PostBrowserStart();
  }
  
-@@ -1735,6 +1744,7 @@ void ChromeBrowserMainPartsAsh::PostBrowserStart() {
- // shutdown calls and test |pre_profile_init_called_| if necessary. See
- // crbug.com/40511182 for details.
- void ChromeBrowserMainPartsAsh::PostMainMessageLoopRun() {
+@@ -1719,6 +1728,7 @@ void ChromeBrowserMainPartsAsh::PostMainMessageLoopRun() {
+   browser_shutdown::SetShutdownPhase(
+       browser_shutdown::ShutdownPhase::kAshPreShell);
+ 
 +  mpris_media_bridge_.reset();
    video_conference_manager_client_.reset();
  
-   arc_container_app_killer_.reset();
+   apn_migrator_.reset();
 diff --git a/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.h b/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.h
-index 79e29b51ed06..4dd0421f6a1e 100644
+index d8a4d34377..b23c5f888b 100644
 --- a/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.h
 +++ b/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.h
-@@ -97,6 +97,7 @@ class LoginScreenExtensionsStorageCleaner;
+@@ -92,6 +92,7 @@ class LoginScreenExtensionsStorageCleaner;
  class LowDiskNotification;
  class MagicBoostControllerImpl;
  class MisconfiguredUserCleaner;
@@ -1430,7 +1430,7 @@ index 79e29b51ed06..4dd0421f6a1e 100644
  class NetworkChangeManagerClient;
  class NetworkPrefStateObserver;
  class NetworkThrottlingObserver;
-@@ -303,6 +304,9 @@ class ChromeBrowserMainPartsAsh : public ChromeBrowserMainPartsLinux {
+@@ -300,6 +301,9 @@ class ChromeBrowserMainPartsAsh : public ChromeBrowserMainPartsLinux {
  
    std::unique_ptr<chromeos::MahiWebContentsManager> mahi_web_contents_manager_;
  
