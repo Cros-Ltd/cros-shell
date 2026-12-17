@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ash/dbus/desktop_appearance_service.h b/chrome/browser/ash/dbus/desktop_appearance_service.h
-index 248f3e218bb2..0a3a7cc5aa58 100644
+index ceb55027a5..edc81c7c76 100644
 --- a/chrome/browser/ash/dbus/desktop_appearance_service.h
 +++ b/chrome/browser/ash/dbus/desktop_appearance_service.h
 @@ -91,6 +91,14 @@ class DesktopAppearanceServiceHost final {
@@ -18,10 +18,10 @@ index 248f3e218bb2..0a3a7cc5aa58 100644
    DesktopAppearanceServiceHost();
    bool Start();
 diff --git a/chrome/browser/ash/file_manager/BUILD.gn b/chrome/browser/ash/file_manager/BUILD.gn
-index 764e96d2a38d..094699e92f96 100644
+index 06ad9e8714..5636f3426b 100644
 --- a/chrome/browser/ash/file_manager/BUILD.gn
 +++ b/chrome/browser/ash/file_manager/BUILD.gn
-@@ -11,6 +11,8 @@ static_library("file_manager") {
+@@ -10,6 +10,8 @@ static_library("file_manager") {
    sources = [
      "app_service_file_tasks.cc",
      "app_service_file_tasks.h",
@@ -30,7 +30,7 @@ index 764e96d2a38d..094699e92f96 100644
      "cloud_upload_prefs_watcher.cc",
      "cloud_upload_prefs_watcher.h",
      "cloud_upload_prompt_prefs_handler.cc",
-@@ -200,6 +202,7 @@ static_library("file_manager") {
+@@ -195,6 +197,7 @@ static_library("file_manager") {
      "//components/variations/service",
      "//content/public/browser",
      "//crypto",
@@ -40,7 +40,7 @@ index 764e96d2a38d..094699e92f96 100644
      "//google_apis/common",
 diff --git a/chrome/browser/ash/file_manager/cros_file_manager_service.cc b/chrome/browser/ash/file_manager/cros_file_manager_service.cc
 new file mode 100644
-index 000000000000..fb07578cc338
+index 0000000000..dc3a3b6199
 --- /dev/null
 +++ b/chrome/browser/ash/file_manager/cros_file_manager_service.cc
 @@ -0,0 +1,175 @@
@@ -221,7 +221,7 @@ index 000000000000..fb07578cc338
 +}  // namespace ash
 diff --git a/chrome/browser/ash/file_manager/cros_file_manager_service.h b/chrome/browser/ash/file_manager/cros_file_manager_service.h
 new file mode 100644
-index 000000000000..d8291b9b20e1
+index 0000000000..42ee5c3f27
 --- /dev/null
 +++ b/chrome/browser/ash/file_manager/cros_file_manager_service.h
 @@ -0,0 +1,64 @@
@@ -290,10 +290,10 @@ index 000000000000..d8291b9b20e1
 +
 +#endif  // CHROME_BROWSER_ASH_FILE_MANAGER_CROS_FILE_MANAGER_SERVICE_H_
 diff --git a/chrome/browser/ash/main_parts/BUILD.gn b/chrome/browser/ash/main_parts/BUILD.gn
-index 6a443eb8715c..ceda2cd2d777 100644
+index 0c4017a2f8..47ca6859da 100644
 --- a/chrome/browser/ash/main_parts/BUILD.gn
 +++ b/chrome/browser/ash/main_parts/BUILD.gn
-@@ -54,6 +54,7 @@ static_library("main_parts") {
+@@ -53,6 +53,7 @@ static_library("main_parts") {
      "//chrome/browser/ash/diagnostics",
      "//chrome/browser/ash/events",
      "//chrome/browser/ash/extensions",
@@ -302,7 +302,7 @@ index 6a443eb8715c..ceda2cd2d777 100644
      "//chrome/browser/ash/fwupd",
      "//chrome/browser/ash/image_downloader",
 diff --git a/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc b/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
-index 4d9d4593680a..57638def8ee4 100644
+index 61e0f718e5..862fb01d64 100644
 --- a/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
 +++ b/chrome/browser/ash/main_parts/chrome_browser_main_parts_ash.cc
 @@ -121,6 +121,7 @@
@@ -313,7 +313,7 @@ index 4d9d4593680a..57638def8ee4 100644
  #include "chrome/browser/ash/fwupd/fwupd_download_client_impl.h"
  #include "chrome/browser/ash/image_downloader/image_downloader_impl.h"
  #include "chrome/browser/ash/input_method/input_method_configuration.h"
-@@ -445,6 +446,14 @@ class DBusServices {
+@@ -436,6 +437,14 @@ class DBusServices {
        // whether the desktop is light or dark and what its accent is. Ash
        // answers, so they follow it rather than a fixed default.
        desktop_appearance_service_host_ = DesktopAppearanceServiceHost::Create();
@@ -328,16 +328,16 @@ index 4d9d4593680a..57638def8ee4 100644
        // Cros compatibility: removing or updating packages from Settings
        // needs an administrator's password, and polkit refuses outright when
        // the session has no agent to ask for one. Ash is that agent.
-@@ -685,6 +694,7 @@ class DBusServices {
+@@ -676,6 +685,7 @@ class DBusServices {
      SetBluetoothConfigServiceBinderForGenericLinux({});
      cros_bluetooth_service_.reset();
      polkit_agent_service_.reset();
 +    cros_file_manager_service_.reset();
      desktop_appearance_service_host_.reset();
-     desktop_notification_service_host_.reset();
      machine_learning_decision_service_.reset();
-@@ -700,6 +710,7 @@ class DBusServices {
-       desktop_notification_service_host_;
+   }
+@@ -688,6 +698,7 @@ class DBusServices {
+   std::unique_ptr<CrosBluetoothService> cros_bluetooth_service_;
    std::unique_ptr<DesktopAppearanceServiceHost>
        desktop_appearance_service_host_;
 +  std::unique_ptr<CrosFileManagerService> cros_file_manager_service_;
