@@ -1,0 +1,64 @@
+diff --git a/components/dbus/BUILD.gn b/components/dbus/BUILD.gn
+index 20c0538f64..9eec6611d0 100644
+--- a/components/dbus/BUILD.gn
++++ b/components/dbus/BUILD.gn
+@@ -2,16 +2,25 @@
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
+ 
++import("//third_party/webrtc/webrtc.gni")
++
+ component("dbus") {
+   public_deps = [
+     "//components/dbus/properties",
+     "//components/dbus/utils",
+   ]
++
+   if (is_linux) {
+     public_deps += [
+       "//components/dbus/thread_linux",
+       "//components/dbus/xdg",
+     ]
++  } else if (is_chromeos && rtc_use_pipewire) {
++    # Cros: the webrtc camera factory compiles on ChromeOS when
++    # rtc_use_pipewire is set and needs dbus_xdg::CameraPortal. Only the
++    # camera subset comes along: thread_linux is #error on ChromeOS and
++    # the background/file-transfer portals need it.
++    public_deps += [ "//components/dbus/xdg:camera_portal" ]
+   }
+ }
+ 
+diff --git a/components/dbus/xdg/BUILD.gn b/components/dbus/xdg/BUILD.gn
+index 18ad8ffc8e..507f9ef515 100644
+--- a/components/dbus/xdg/BUILD.gn
++++ b/components/dbus/xdg/BUILD.gn
+@@ -40,6 +40,29 @@ source_set("xdg") {
+   configs += [ "//build/config/compiler:no_exit_time_destructors" ]
+ }
+ 
++# Cros: camera-only subset for ChromeOS + rtc_use_pipewire (see
++# //components/dbus/BUILD.gn). CameraPortal + Request do not use
++# thread_linux, unlike the background and file-transfer portals.
++source_set("camera_portal") {
++  visibility = [ "//components/dbus/*" ]
++  sources = [
++    "camera_portal.cc",
++    "camera_portal.h",
++    "portal_constants.h",
++    "request.cc",
++    "request.h",
++  ]
++  defines = [ "IS_COMPONENTS_DBUS_IMPL" ]
++  deps = [
++    "//base",
++    "//base/version_info",
++    "//build:branding_buildflags",
++    "//components/dbus/utils",
++    "//dbus",
++  ]
++  configs += [ "//build/config/compiler:no_exit_time_destructors" ]
++}
++
+ source_set("unit_tests") {
+   testonly = true
+   visibility = [ "//components/dbus:unit_tests" ]

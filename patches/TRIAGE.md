@@ -287,6 +287,14 @@ descarta flags que o libclang do sistema (21) não conhece
 (`-fdiagnostics-show-inlining-chain`, `-fno-lifetime-dse`,
 `-fsanitize-ignore-for-ubsan-feature=*`; todas irrelevantes p/
 AST harvesting). Posição em SERIES: logo após `cros/0011`.
+Feito no lote T4: `cros/0013` (novo, sem original AuraDE): o
+factory webrtc de câmera compila no chromeos com
+`rtc_use_pipewire` mas `//components/dbus` só puxava
+`dbus/xdg` em `is_linux` → `CameraPortal` indefinido no link.
+O patch puxa em chromeos+pipewire só o novo alvo
+`xdg:camera_portal` (camera+request, sem thread_linux, que é
+`#error` no chromeos e só os portais background/file-transfer
+usam). Posição em SERIES: logo após `cros/0012`.
 Falta escrever (originais AuraDE entre parênteses):
 - `cros/0033` (AUR 0033): `org.cros.HostBridge.Packages` → NotSupported (stub MVP).
 - `cros/0035` (AUR 0035): paleta/tipo Cros (`font_family_cros_*`).
