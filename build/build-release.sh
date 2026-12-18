@@ -51,18 +51,19 @@ echo "==> [1/7] verificando série aplicada em ${srcdir}"
 git -C "$srcdir" rev-parse --verify --quiet cros-baseline >/dev/null \
   || { echo "tag cros-baseline ausente em ${srcdir} (rode tools/fetch-src.sh)" >&2; exit 1; }
 mapfile -t subjects < <(git -C "$srcdir" log --format=%s --reverse cros-baseline..HEAD)
-n=0; i=0
+# Presença (sem ordem): os cros-fix ficam agrupados no topo, fora da ordem da
+# SERIES, então o ponteiro ordenado do build.sh não serve aqui. A equivalência
+# de conteúdo com fresh-apply da SERIES foi validada no t4-build.
+n=0
 while IFS= read -r line || [ -n "$line" ]; do
   case "$line" in ''|'#'*) continue ;; esac
-  n=$((n + 1)); found=0; j=$i
+  n=$((n + 1)); found=0
   key="${line%%-*}"; key="${key%.patch}" # ex.: cros/0016
-  while [ "$j" -lt "${#subjects[@]}" ]; do
-    s="${subjects[$j]}"
+  for s in "${subjects[@]}"; do
     if [ "$s" = "series: ${line}" ] || \
        { [[ "$s" == cros-fix:* ]] && [[ "$s" == *"$key"* ]]; }; then
-      found=1; i=$((j + 1)); break
+      found=1; break
     fi
-    j=$((j + 1))
   done
   if [ "$found" -ne 1 ]; then
     echo "patch NÃO aplicado: ${line} (rode tools/check-series.sh glibc ${srcdir})" >&2
