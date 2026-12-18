@@ -31,11 +31,11 @@ if [ "${CROS_RELEASE_INNER:-}" != "1" ]; then
   }
   echo "==> re-executando dentro do distrobox ${container}"
   exec distrobox enter "$container" -- \
-    env CROS_RELEASE_INNER=1 "CROS_RELEASE_JOBS=${CROS_RELEASE_JOBS:-16}" \
+    env CROS_RELEASE_INNER=1 "CROS_RELEASE_JOBS=${CROS_RELEASE_JOBS:-19}" \
     "$SCRIPT_ABS" "$@"
 fi
 
-JOBS="${CROS_RELEASE_JOBS:-16}"
+JOBS="${CROS_RELEASE_JOBS:-19}"
 [ -d "${srcdir}/.git" ] || { echo "${srcdir} não é repo git (rode tools/fetch-src.sh)" >&2; exit 2; }
 case "$outdir" in /*) ;; *) outdir="$(pwd)/${outdir}" ;; esac
 [ -e "$outdir" ] && [ ! -d "$outdir" ] && { echo "${outdir} existe e não é dir" >&2; exit 2; }
