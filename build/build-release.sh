@@ -23,12 +23,18 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 if [ "${CROS_RELEASE_INNER:-}" != "1" ]; then
   container="${CROS_RELEASE_CONTAINER:-cros-build}"
-  distrobox list 2>/dev/null | grep -q "[[:space:]]${container}[[:space:]]" || {
-    echo "container '${container}' ausente; crie com (shim exigido neste host):" >&2
-    echo "  DBX_CONTAINER_MANAGER=\"\$HOME/.local/bin/podman-distrobox-shim\" \\" >&2
-    echo "    distrobox create -n ${container} -i docker.io/library/ubuntu:24.04 -Y" >&2
-    exit 2
-  }
+  # Retry: `distrobox list` pode falhar sob lock do storage do podman quando
+  # outro container opera em paralelo (falso "ausente" visto em 2026-12-18).
+  for _try in 1 2 3 4; do
+    distrobox list 2>/dev/null | grep -q "[[:space:]]${container}[[:space:]]" && break
+    [ "$_try" = 4 ] && {
+      echo "container '${container}' ausente; crie com (shim exigido neste host):" >&2
+      echo "  DBX_CONTAINER_MANAGER=\"\$HOME/.local/bin/podman-distrobox-shim\" \\" >&2
+      echo "    distrobox create -n ${container} -i docker.io/library/ubuntu:24.04 -Y" >&2
+      exit 2
+    }
+    sleep 5
+  done
   echo "==> re-executando dentro do distrobox ${container}"
   exec distrobox enter "$container" -- \
     env CROS_RELEASE_INNER=1 "CROS_RELEASE_JOBS=${CROS_RELEASE_JOBS:-16}" \
