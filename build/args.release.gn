@@ -1,0 +1,39 @@
+# Cros Ash — release portátil glibc (Task 4 follow-up).
+# Arquivo COMPLETO (usado direto pelo build-release.sh, sem concatenação).
+# Derivado de args.common.gn + args.glibc.gn, com:
+#   is_component_build=false  → binário chrome único (não-component).
+#   use_sysroot=true          → sysroot bullseye do Chromium (glibc 2.31,
+#                                interpretador /lib64/ld-linux-x86-64.so.2).
+#   SEM custom_toolchain/host_toolchain (toolchain clang padrão + sysroot).
+#   SEM paths nix (v8 metagen usa os defaults do tree).
+#   use_system_libffi=false   → libffi estática (ffi_pic, default upstream no
+#                                linux; evita DT_NEEDED libffi.so.7 do sysroot,
+#                                que não existe nas distros atuais).
+# Mantidos: target_os="chromeos", use_libseat, ozone wayland (+drm, default no
+# target chromeos), rtc pipewire, symbol_level=0, chrome_pgo_phase=0.
+# Cada arg abaixo foi verificado contra declare_args do tree 160.0.8177.0
+# (use_libseat vem do patch cros/0010 em build/config/ozone.gni).
+target_os = "chromeos"
+target_cpu = "x64"
+is_debug = false
+is_component_build = false
+is_official_build = false
+is_chrome_branded = false
+is_chromeos_device = false
+symbol_level = 0
+blink_symbol_level = 0
+dcheck_always_on = false
+treat_warnings_as_errors = false
+chrome_pgo_phase = 0
+use_clang_modules = false
+use_unified_system_module = false
+use_thin_lto = false
+concurrent_links = 1
+enable_rust = true
+use_official_google_api_keys = false
+rtc_use_pipewire = true
+rtc_link_pipewire = true
+ozone_platform_wayland = true
+use_sysroot = true
+use_libseat = true
+use_system_libffi = false
