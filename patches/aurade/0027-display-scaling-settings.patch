@@ -197,20 +197,6 @@ index cb9c4a72b3..7fead35657 100644
    // If inverted cursor is enabled, we want to use the aura::Window path to
    // support the inverted cursor feature.
    if (is_inverted_) {
-diff --git a/ash/display/display_configuration_controller.cc b/ash/display/display_configuration_controller.cc
-index f010b52a70..d6f0fa28c9 100644
---- a/ash/display/display_configuration_controller.cc
-+++ b/ash/display/display_configuration_controller.cc
-@@ -52,6 +52,9 @@ display::DisplayPositionInUnifiedMatrix GetUnifiedModeShelfCellPosition() {
- 
-     case ShelfAlignment::kRight:
-       return display::DisplayPositionInUnifiedMatrix::kTopRight;
-+
-+    case ShelfAlignment::kTop:
-+      return display::DisplayPositionInUnifiedMatrix::kTopLeft;
-   }
- 
-   NOTREACHED();
 diff --git a/ash/display/root_window_transformers.cc b/ash/display/root_window_transformers.cc
 index 050fea7d42..64583869a6 100644
 --- a/ash/display/root_window_transformers.cc
