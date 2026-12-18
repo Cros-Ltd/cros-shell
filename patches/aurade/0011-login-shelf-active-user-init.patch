@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ui/ash/main_extra_parts/chrome_browser_main_extra_parts_ash.cc b/chrome/browser/ui/ash/main_extra_parts/chrome_browser_main_extra_parts_ash.cc
-index 2eebe65ddfef..64d45a7d43cf 100644
+index 2eebe65ddfef..2cac87a0c2 100644
 --- a/chrome/browser/ui/ash/main_extra_parts/chrome_browser_main_extra_parts_ash.cc
 +++ b/chrome/browser/ui/ash/main_extra_parts/chrome_browser_main_extra_parts_ash.cc
 @@ -15,8 +15,11 @@
@@ -14,7 +14,16 @@ index 2eebe65ddfef..64d45a7d43cf 100644
  #include "ash/shell.h"
  #include "ash/system/input_device_settings/input_device_settings_controller_impl.h"
  #include "ash/system/mahi/fake_mahi_manager.h"
-@@ -166,15 +169,42 @@ class ChromeShelfControllerInitializer
+@@ -63,7 +66,8 @@
+ #include "chrome/browser/enterprise/connectors/device_trust/attestation/ash/ash_attestation_cleanup_manager.h"
+ #include "chrome/browser/exo_parts.h"
+ #include "chrome/browser/global_features.h"
+ #include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/profiles/profile_manager.h"
+ #include "chrome/browser/ui/ash/accessibility/accessibility_controller_client.h"
+ #include "chrome/browser/ui/ash/app_access/app_access_notifier.h"
+ #include "chrome/browser/ui/ash/arc/arc_open_url_delegate_impl.h"
+@@ -166,15 +170,42 @@ class ChromeShelfControllerInitializer
    void OnSessionStateChanged() override {
      TRACE_EVENT0("ui",
                   "ChromeShelfControllerInitializer::OnSessionStateChanged");
@@ -60,7 +69,7 @@ index 2eebe65ddfef..64d45a7d43cf 100644
        session_manager::SessionManager::Get()->RemoveObserver(this);
      }
    }
-@@ -216,6 +246,50 @@ class ChromeBrowserMainExtraPartsAsh::UserProfileLoadedObserver
+@@ -216,6 +247,50 @@ class ChromeBrowserMainExtraPartsAsh::UserProfileLoadedObserver
      if (multi_user_window_manager_browser_adaptor_) {
        multi_user_window_manager_browser_adaptor_->AddUser(account_id);
      }
