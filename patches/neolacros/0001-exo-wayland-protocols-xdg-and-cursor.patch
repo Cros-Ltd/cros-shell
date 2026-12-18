@@ -47,7 +47,7 @@
  #include "base/strings/stringprintf.h"
  #include "base/system/sys_info.h"
  #include "base/task/thread_pool.h"
-@@ -135,6 +147,642 @@
+@@ -135,6 +147,643 @@
    return 14;
  }
  
@@ -62,12 +62,13 @@
 +    activated_surfaces_.insert(surface_resource);
 +  }
 +
-+  const base::flat_set<wl_resource*>& activated_surfaces() const {
++  const base::flat_set<raw_ptr<wl_resource, DanglingUntriaged>>& activated_surfaces()
++      const {
 +    return activated_surfaces_;
 +  }
 +
 + private:
-+  base::flat_set<wl_resource*> activated_surfaces_;
++  base::flat_set<raw_ptr<wl_resource, DanglingUntriaged>> activated_surfaces_;
 +};
 +
 +class WaylandXdgActivationTokenV1 {
