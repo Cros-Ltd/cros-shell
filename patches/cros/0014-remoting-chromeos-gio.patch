@@ -30,3 +30,31 @@ index 8dd31db89c..07d7ce3bb7 100644
    defines = [ "WEBRTC_CHROMIUM_BUILD" ]
  
    deps = [
+diff --git a/remoting/host/it2me/BUILD.gn b/remoting/host/it2me/BUILD.gn
+index b3940a59c7..91557fd84e 100644
+--- a/remoting/host/it2me/BUILD.gn
++++ b/remoting/host/it2me/BUILD.gn
+@@ -5,7 +5,8 @@
+ import("//build/config/ui.gni")
+ import("//remoting/remoting_locales.gni")
+ import("//remoting/remoting_options.gni")
+ import("//remoting/remoting_version.gni")
++import("//third_party/webrtc/webrtc.gni")  # Cros: rtc_use_pipewire p/ o bloco :gio abaixo
+ 
+ if (is_win) {
+   import("//remoting/host/predefines_win.gni")
+@@ -72,7 +73,14 @@ static_library("common") {
+   if (is_win) {
+     sources += [ "it2me_confirmation_dialog_win.cc" ]
+   }
+ 
+   configs += [ "//remoting/build/config:version" ]
++
++  # Cros: WEBRTC_USE_PIPEWIRE pulls xdg_session_details.h (which needs gio
++  # headers) via input_injector_metadata.h on ChromeOS too when
++  # rtc_use_pipewire is set (same as //remoting/host:common).
++  if (is_chromeos && rtc_use_pipewire) {
++    configs += [ "//third_party/webrtc/modules/portal:gio" ]
++  }
+ 
+   public_deps = [
