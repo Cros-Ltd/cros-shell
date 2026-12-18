@@ -196,8 +196,12 @@ if [ ! -f "${SYSROOT_DIR}/usr/include/libseat.h" ]; then
   rm -rf "$seat_tmp"; trap - EXIT
 fi
 [ -f "${SYSROOT_DIR}/usr/include/libseat.h" ] || { echo "libseat.h segue ausente" >&2; exit 1; }
+# Convenção deste sysroot: .pc centralizados em usr/lib/pkgconfig (é onde o
+# pkg-config.py procura com system_libdir=lib).
+cp "${SYSROOT_DIR}/usr/lib/x86_64-linux-gnu/pkgconfig/libseat.pc" \
+   "${SYSROOT_DIR}/usr/lib/pkgconfig/libseat.pc"
 ls "${SYSROOT_DIR}"/usr/lib/x86_64-linux-gnu/libseat.so* \
-   "${SYSROOT_DIR}"/usr/lib/x86_64-linux-gnu/pkgconfig/libseat.pc
+   "${SYSROOT_DIR}"/usr/lib/pkgconfig/libseat.pc
 if [ ! -f "${SYSROOT_DIR}/usr/lib/x86_64-linux-gnu/libffi_pic.a" ]; then
   echo "    AVISO: libffi_pic.a ausente no sysroot (link dirá)."
 fi
