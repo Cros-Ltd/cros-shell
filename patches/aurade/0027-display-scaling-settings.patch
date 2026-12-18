@@ -686,7 +686,7 @@ index dd5e890a5b..6fb6cd147c 100644
    <template is="dom-if"
        if="[[showDropDownResolutionSetting_(selectedDisplay)]]" restamp>
 diff --git a/chrome/browser/resources/ash/settings/device_page/display.ts b/chrome/browser/resources/ash/settings/device_page/display.ts
-index 8d8c732797..9b250b31a5 100644
+index 8d8c732797..ec0afee1ba 100644
 --- a/chrome/browser/resources/ash/settings/device_page/display.ts
 +++ b/chrome/browser/resources/ash/settings/device_page/display.ts
 @@ -8,6 +8,7 @@
@@ -791,7 +791,7 @@ index 8d8c732797..9b250b31a5 100644
    declare private unifiedDesktopMode_: boolean;
 +  declare private auraDisplayScaleApplyInProgress_: boolean;
 +  declare private auraDisplayScaleAvailable_: boolean;
-+  private auraDisplayScaleOptions_: SliderTick[];
++  declare private auraDisplayScaleOptions_: SliderTick[];
 +  declare private auraDisplayScalePref_: chrome.settingsPrivate.PrefObject;
 +  declare private auraDisplayScaleStatus_: string;
    declare private zoomValues_: SliderTick[];
