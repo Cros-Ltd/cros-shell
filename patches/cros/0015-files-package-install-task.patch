@@ -46,10 +46,10 @@ index d6a8b7a844..e4020a50c6 100644
  #endif  // CHROME_BROWSER_ASH_FILE_MANAGER_VIRTUAL_TASKS_ID_CONSTANTS_H_
 diff --git a/chrome/browser/ash/file_manager/virtual_tasks/install_package_virtual_task.cc b/chrome/browser/ash/file_manager/virtual_tasks/install_package_virtual_task.cc
 new file mode 100644
-index 0000000000..05f6cd9c07
+index 0000000000..e52223e3f9
 --- /dev/null
 +++ b/chrome/browser/ash/file_manager/virtual_tasks/install_package_virtual_task.cc
-@@ -0,0 +1,135 @@
+@@ -0,0 +1,137 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -57,6 +57,7 @@ index 0000000000..05f6cd9c07
 +#include "chrome/browser/ash/file_manager/virtual_tasks/install_package_virtual_task.h"
 +
 +#include <array>
++#include <optional>
 +#include <string>
 +#include <vector>
 +
@@ -93,9 +94,10 @@ index 0000000000..05f6cd9c07
 +
 +base::FilePath GetSystemHelperPath() {
 +  if (auto env = base::Environment::Create()) {
-+    std::string override;
-+    if (env->GetVar(kCrosSystemHelperEnv, &override) && !override.empty()) {
-+      return base::FilePath(override);
++    std::optional<std::string> override =
++        env->GetVar(kCrosSystemHelperEnv);
++    if (override && !override->empty()) {
++      return base::FilePath(*override);
 +    }
 +  }
 +  return base::FilePath(kCrosSystemHelperPath);
