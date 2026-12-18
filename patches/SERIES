@@ -131,6 +131,7 @@ aurade/0126-a-monitor-turned-in-settings-is-turned-by-the-compositor.patch
 aurade/0127-linux-media-players-in-the-media-controls.patch
 aurade/0130-the-lock-screen-locks-and-asks-for-the-account-password.patch
 cros/0024-power-logind-host.patch
+cros/0017-nested-wayland-no-display-delegate.patch
 aurade/0131-the-power-menu-offers-sleep.patch
 aurade/0132-the-volume-bubble-waits-for-somebody-to-change-the-volume.patch
 aurade/0133-the-desktop-wakes-from-sleep-locked-and-drawing.patch

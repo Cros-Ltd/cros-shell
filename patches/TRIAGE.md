@@ -308,6 +308,18 @@ Feito no lote T4: `cros/0016` (novo, sem original AuraDE):
 `//ui/gfx`, que depende de fontconfig sem exportar; o upstream
 escapa via sysroot. O patch adiciona `//third_party/fontconfig`
 aos deps do alvo. Posição em SERIES: logo após `cros/0014`.
+Feito pós-T4: `cros/0017` (novo, sem original AuraDE): Ash
+aninhado (`--ozone-platform=wayland`) segfaultava no startup —
+`DisplayConfigurator::Init` dereferenciava o delegate nulo
+(ozone wayland/x11/headless/cast retornam nullptr) com
+`configure_displays` true (forçado por `neolacros/0014`). O
+patch desliga a configuração no `Init` sem delegate (comportamento
+de host-window), exclui wayland/x11 do `configure_displays` no
+ctor do `DisplayManager`, e guarda os demais derefs sem
+`configurator_disabled()` (`Take/RelinquishControl`,
+`GetSeamlessRefreshRates`, `SetColor*/SetPrivacyScreen`); DRM
+inalterado (delegate sempre non-null). Posição em SERIES: logo
+após `cros/0024` (nada depois toca nesses arquivos).
 Falta escrever (originais AuraDE entre parênteses):
 - `cros/0033` (AUR 0033): `org.cros.HostBridge.Packages` → NotSupported (stub MVP).
 - `cros/0035` (AUR 0035): paleta/tipo Cros (`font_family_cros_*`).

@@ -1,0 +1,107 @@
+diff --git a/ui/display/manager/display_configurator.cc b/ui/display/manager/display_configurator.cc
+index 2b89d48472..c746140dd8 100644
+--- a/ui/display/manager/display_configurator.cc
++++ b/ui/display/manager/display_configurator.cc
+@@ -597,6 +597,14 @@ void DisplayConfigurator::Init(
+   if (!native_display_delegate_)
+     native_display_delegate_ = std::move(display_delegate);
+ 
++  // Ozone platforms without display configuration (wayland, x11, headless,
++  // cast) provide no delegate. Disable configuration so Ash behaves like a
++  // host-window build instead of crashing on the null delegate.
++  if (!native_display_delegate_) {
++    SetConfigureDisplays(false);
++    return;
++  }
++
+   native_display_delegate_->AddObserver(this);
+ 
+   content_protection_manager_->set_native_display_delegate(
+@@ -610,6 +618,11 @@ void DisplayConfigurator::SetConfigureDisplays(bool configure_displays) {
+ 
+ void DisplayConfigurator::TakeControl(DisplayControlCallback callback) {
+   TRACE_EVENT0("ui", "DisplayConfigurator::TakeControl");
++  if (!native_display_delegate_) {
++    LOG(ERROR) << __func__ << " failed. No native display delegate.";
++    std::move(callback).Run(false);
++    return;
++  }
+   if (display_control_changing_) {
+     LOG(ERROR) << __func__
+                << " failed. There is another RelinquishControl() or "
+@@ -652,6 +665,11 @@ void DisplayConfigurator::OnDisplayControlTaken(DisplayControlCallback callback,
+ 
+ void DisplayConfigurator::RelinquishControl(DisplayControlCallback callback) {
+   TRACE_EVENT0("ui", "DisplayConfigurator::RelinquishControl");
++  if (!native_display_delegate_) {
++    LOG(ERROR) << __func__ << " failed. No native display delegate.";
++    std::move(callback).Run(false);
++    return;
++  }
+   if (display_control_changing_) {
+     LOG(ERROR) << __func__
+                << " failed. There is another RelinquishControl() or "
+@@ -695,6 +713,10 @@ void DisplayConfigurator::RelinquishControl(DisplayControlCallback callback) {
+ void DisplayConfigurator::GetSeamlessRefreshRates(
+     int64_t display_id,
+     GetSeamlessRefreshRatesCallback callback) {
++  if (!native_display_delegate_) {
++    std::move(callback).Run(std::nullopt);
++    return;
++  }
+   native_display_delegate_->GetSeamlessRefreshRates(display_id,
+                                                     std::move(callback));
+ }
+@@ -771,6 +793,8 @@ void DisplayConfigurator::ForceInitialConfigure() {
+ void DisplayConfigurator::SetColorTemperatureAdjustment(
+     int64_t display_id,
+     const ColorTemperatureAdjustment& cta) {
++  if (!native_display_delegate_)
++    return;
+   if (!IsDisplayIdInDisplayStateList(display_id, cached_displays_)) {
+     return;
+   }
+@@ -780,6 +804,8 @@ void DisplayConfigurator::SetColorTemperatureAdjustment(
+ void DisplayConfigurator::SetColorCalibration(
+     int64_t display_id,
+     const ColorCalibration& calibration) {
++  if (!native_display_delegate_)
++    return;
+   if (!IsDisplayIdInDisplayStateList(display_id, cached_displays_)) {
+     return;
+   }
+@@ -789,6 +815,10 @@ void DisplayConfigurator::SetColorCalibration(
+ void DisplayConfigurator::SetPrivacyScreen(int64_t display_id,
+                                            bool enabled,
+                                            ConfigurationCallback callback) {
++  if (!native_display_delegate_) {
++    std::move(callback).Run(false);
++    return;
++  }
+ #if DCHECK_IS_ON()
+   DisplaySnapshot* internal_display = nullptr;
+   for (DisplaySnapshot* display : cached_displays_) {
+diff --git a/ui/display/manager/display_manager.cc b/ui/display/manager/display_manager.cc
+index f45085580c..f1f5de3352 100644
+--- a/ui/display/manager/display_manager.cc
++++ b/ui/display/manager/display_manager.cc
+@@ -467,10 +467,16 @@ bool DisplayManager::PendingDisplayChanges::IsEmpty() const {
+ 
+ DisplayManager::DisplayManager(std::unique_ptr<Screen> screen)
+     : screen_(std::move(screen)), layout_store_(new DisplayLayoutStore) {
+-  SetConfigureDisplays(
+-      base::SysInfo::IsRunningOnChromeOS() ||
++  // Cros standalone forces IsRunningOnChromeOS() true (neolacros/0014), but
++  // ozone platforms without display configuration (wayland, x11) provide no
++  // native display delegate. Keep host-window behavior there.
++  const std::string ozone_platform =
+       base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
+-          "ozone-platform") == "drm");
++          "ozone-platform");
++  SetConfigureDisplays((base::SysInfo::IsRunningOnChromeOS() ||
++                        ozone_platform == "drm") &&
++                       ozone_platform != "wayland" &&
++                       ozone_platform != "x11");
+   change_display_upon_host_resize_ = !configure_displays_;
+   unified_desktop_enabled_ = base::CommandLine::ForCurrentProcess()->HasSwitch(
+       ::switches::kEnableUnifiedDesktop);
