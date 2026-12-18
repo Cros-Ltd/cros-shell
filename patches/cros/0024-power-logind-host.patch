@@ -758,10 +758,10 @@ index 69eb73ec26..3c73f23c5a 100644
    int num_request_shutdown_calls_ = 0;
 diff --git a/chromeos/dbus/power/logind_power_client.cc b/chromeos/dbus/power/logind_power_client.cc
 new file mode 100644
-index 0000000000..bb246a0fe1
+index 0000000000..4bf9df00b3
 --- /dev/null
 +++ b/chromeos/dbus/power/logind_power_client.cc
-@@ -0,0 +1,129 @@
+@@ -0,0 +1,128 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -880,8 +880,7 @@ index 0000000000..bb246a0fe1
 +  if (!sleep_callback_) {
 +    return;
 +  }
-+  base::BindPostTask(creator_task_runner_, sleep_callback_, suspending)
-+      .Run();
++  base::BindPostTask(creator_task_runner_, sleep_callback_).Run(suspending);
 +}
 +
 +void LogindPowerClient::OnSignalConnected(const std::string& interface_name,
@@ -893,10 +892,10 @@ index 0000000000..bb246a0fe1
 +}  // namespace chromeos
 diff --git a/chromeos/dbus/power/logind_power_client.h b/chromeos/dbus/power/logind_power_client.h
 new file mode 100644
-index 0000000000..981535c42f
+index 0000000000..2c90d48bcc
 --- /dev/null
 +++ b/chromeos/dbus/power/logind_power_client.h
-@@ -0,0 +1,79 @@
+@@ -0,0 +1,82 @@
 +// Copyright 2026 The Chromium Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -907,9 +906,10 @@ index 0000000000..981535c42f
 +#include <memory>
 +
 +#include "base/component_export.h"
-+#include "base/functional/callback_forward.h"
++#include "base/functional/callback.h"
 +#include "base/memory/raw_ptr.h"
 +#include "base/memory/scoped_refptr.h"
++#include "base/no_destructor.h"
 +#include "base/memory/weak_ptr.h"
 +
 +namespace base {
@@ -953,6 +953,8 @@ index 0000000000..981535c42f
 +  void SetPrepareForSleepCallback(SleepCallback callback);
 +
 + private:
++  friend class base::NoDestructor<LogindPowerClient>;
++
 +  LogindPowerClient();
 +
 +  void CallManagerMethod(const std::string& method);
