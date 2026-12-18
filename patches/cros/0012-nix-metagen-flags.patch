@@ -1,0 +1,28 @@
+diff --git a/v8/tools/metagen/metagen.py b/v8/tools/metagen/metagen.py
+index 1698787c35..3bcfcce9af 100644
+--- a/v8/tools/metagen/metagen.py
++++ b/v8/tools/metagen/metagen.py
+@@ -354,6 +354,23 @@ def main() -> int:
+   # toolchain's command template puts them.
+   flags = prefix + args.extra_flag + raw_flags + no_perfetto
+ 
++  # Cros (NixOS, sysroot-less): the toolchain rule's nix -isystem dirs never
++  # reach `gn desc`, so harvest them from the environment (exported by
++  # build.sh); no-op when unset. Also drop flags that the (older) system
++  # libclang used for parsing does not know; all are diagnostics-only or
++  # sanitizer-ignore plumbing, irrelevant to AST harvesting.
++  _cros_nix = os.environ.get("CROS_NIX_CFLAGS", "").split()
++  _i = 0
++  while _i < len(_cros_nix):
++    if _cros_nix[_i] == "-isystem" and _i + 1 < len(_cros_nix):
++      flags += [_cros_nix[_i], _cros_nix[_i + 1]]
++      _i += 2
++    else:
++      _i += 1
++  _cros_drop = ("-fdiagnostics-show-inlining-chain", "-fno-lifetime-dse",
++                "-fsanitize-ignore-for-ubsan-feature")
++  flags = [f for f in flags if f.split("=")[0] not in _cros_drop]
++
+   # The driver places builtin headers after libc++ and before the SDK.
+   # In cl-mode, libc++ must arrive as -I to precede the resource dir.
+   flags.append(f"-resource-dir={resource_dir}")

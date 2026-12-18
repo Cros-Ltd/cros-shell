@@ -16,6 +16,7 @@ neolacros/0017-ash-standalone-eol-notification-null-context.patch
 cros/0004-ash-standalone-gn-and-flags.patch
 cros/0010-ash-m160-compile-fixes.patch
 cros/0011-nix-libclang-system-includes.patch
+cros/0012-nix-metagen-flags.patch
 aurade/0001-local-accounts-core.patch
 aurade/0002-local-account-oobe.patch
 aurade/0003-local-account-login-flow.patch

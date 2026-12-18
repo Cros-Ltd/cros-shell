@@ -280,6 +280,13 @@ sem sysroot — `build/rust/gni_impl/libclang_args.gni` soma aos
 `CROS_NIX_CFLAGS` (exportado pelo build.sh); `[]` quando unset (no-op
 fora do nix). Sem ele, bindgen e Crubit falham por falta dos headers
 do sistema. Posição em SERIES: logo após `cros/0010`.
+Feito no lote T4: `cros/0012` (novo, sem original AuraDE): v8 metagen
+no NixOS sem sysroot — `v8/tools/metagen/metagen.py` soma às flags
+de parse os `-isystem` de `CROS_NIX_CFLAGS` (no-op quando unset) e
+descarta flags que o libclang do sistema (21) não conhece
+(`-fdiagnostics-show-inlining-chain`, `-fno-lifetime-dse`,
+`-fsanitize-ignore-for-ubsan-feature=*`; todas irrelevantes p/
+AST harvesting). Posição em SERIES: logo após `cros/0011`.
 Falta escrever (originais AuraDE entre parênteses):
 - `cros/0033` (AUR 0033): `org.cros.HostBridge.Packages` → NotSupported (stub MVP).
 - `cros/0035` (AUR 0035): paleta/tipo Cros (`font_family_cros_*`).
