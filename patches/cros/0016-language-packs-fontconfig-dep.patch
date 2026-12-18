@@ -1,0 +1,12 @@
+diff --git a/chrome/browser/ash/language_packs/BUILD.gn b/chrome/browser/ash/language_packs/BUILD.gn
+index 164de26237..e30e8d5316 100644
+--- a/chrome/browser/ash/language_packs/BUILD.gn
++++ b/chrome/browser/ash/language_packs/BUILD.gn
+@@ -22,6 +22,7 @@ static_library("language_packs") {
+     "//components/language/core/common",
+     "//components/prefs",
+     "//content/public/browser",
++    "//third_party/fontconfig",
+     "//ui/gfx",
+   ]
+ 

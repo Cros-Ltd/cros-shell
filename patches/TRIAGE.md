@@ -302,6 +302,12 @@ de gio) via `input_injector_metadata.h` no chromeos com
 `is_linux` de outro alvo; o patch adiciona o config ao alvo
 `platform_interfaces` sob chromeos+pipewire. Posição em
 SERIES: logo após `cros/0013`.
+Feito no lote T4: `cros/0016` (novo, sem original AuraDE):
+`language_pack_font_service.cc` inclui `fontconfig_util.h`
+(precisa de `fontconfig/fontconfig.h`), mas o alvo só listava
+`//ui/gfx`, que depende de fontconfig sem exportar; o upstream
+escapa via sysroot. O patch adiciona `//third_party/fontconfig`
+aos deps do alvo. Posição em SERIES: logo após `cros/0014`.
 Falta escrever (originais AuraDE entre parênteses):
 - `cros/0033` (AUR 0033): `org.cros.HostBridge.Packages` → NotSupported (stub MVP).
 - `cros/0035` (AUR 0035): paleta/tipo Cros (`font_family_cros_*`).
