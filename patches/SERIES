@@ -18,6 +18,7 @@ cros/0010-ash-m160-compile-fixes.patch
 cros/0011-nix-libclang-system-includes.patch
 cros/0012-nix-metagen-flags.patch
 cros/0013-chromeos-camera-portal.patch
+cros/0014-remoting-chromeos-gio.patch
 aurade/0001-local-accounts-core.patch
 aurade/0002-local-account-oobe.patch
 aurade/0003-local-account-login-flow.patch

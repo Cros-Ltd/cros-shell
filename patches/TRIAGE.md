@@ -295,6 +295,13 @@ O patch puxa em chromeos+pipewire só o novo alvo
 `xdg:camera_portal` (camera+request, sem thread_linux, que é
 `#error` no chromeos e só os portais background/file-transfer
 usam). Posição em SERIES: logo após `cros/0012`.
+Feito no lote T4: `cros/0014` (novo, sem original AuraDE):
+`WEBRTC_USE_PIPEWIRE` inclui `xdg_session_details.h` (precisa
+de gio) via `input_injector_metadata.h` no chromeos com
+`rtc_use_pipewire`, mas o config `:gio` só existia no bloco
+`is_linux` de outro alvo; o patch adiciona o config ao alvo
+`platform_interfaces` sob chromeos+pipewire. Posição em
+SERIES: logo após `cros/0013`.
 Falta escrever (originais AuraDE entre parênteses):
 - `cros/0033` (AUR 0033): `org.cros.HostBridge.Packages` → NotSupported (stub MVP).
 - `cros/0035` (AUR 0035): paleta/tipo Cros (`font_family_cros_*`).

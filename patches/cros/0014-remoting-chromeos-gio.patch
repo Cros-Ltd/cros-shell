@@ -1,0 +1,18 @@
+diff --git a/remoting/host/BUILD.gn b/remoting/host/BUILD.gn
+index 8dd31db89c..1d5f04056c 100644
+--- a/remoting/host/BUILD.gn
++++ b/remoting/host/BUILD.gn
+@@ -307,6 +307,13 @@ source_set("platform_interfaces") {
+     "//third_party/webrtc_overrides:webrtc_component",
+     "//ui/events:dom_keycode_converter",
+   ]
++
++  # Cros: WEBRTC_USE_PIPEWIRE pulls xdg_session_details.h (which needs gio
++  # headers) via input_injector_metadata.h on ChromeOS too when
++  # rtc_use_pipewire is set.
++  if (is_chromeos && rtc_use_pipewire) {
++    configs += [ "//third_party/webrtc/modules/portal:gio" ]
++  }
+ }
+ 
+ source_set("settings") {
