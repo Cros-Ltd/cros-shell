@@ -41,6 +41,12 @@ case "$outdir" in /*) ;; *) outdir="$(pwd)/${outdir}" ;; esac
 [ -e "$outdir" ] && [ ! -d "$outdir" ] && { echo "${outdir} existe e não é dir" >&2; exit 2; }
 SERIES="${REPO_ROOT}/patches/SERIES"
 
+echo "==> [0/7] bootstrap mínimo do container (git)"
+sudo -n true 2>/dev/null || { echo "sem sudo passwordless no container" >&2; exit 2; }
+if ! command -v git >/dev/null; then
+  sudo apt-get update && sudo apt-get install -y git
+fi
+
 echo "==> [1/7] verificando série aplicada em ${srcdir}"
 git -C "$srcdir" rev-parse --verify --quiet cros-baseline >/dev/null \
   || { echo "tag cros-baseline ausente em ${srcdir} (rode tools/fetch-src.sh)" >&2; exit 1; }
@@ -66,7 +72,6 @@ done < "$SERIES"
 echo "    série release aplicada (${n} patches)."
 
 echo "==> [2/7] deps de build do Chromium (apt, no container)"
-sudo -n true 2>/dev/null || { echo "sem sudo passwordless no container" >&2; exit 2; }
 "${srcdir}/build/install-build-deps.sh" \
   --no-prompt --no-chromeos-fonts --no-arm --no-nacl
 
