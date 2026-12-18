@@ -273,6 +273,13 @@ no menu (string/view-id novos). Sem lid (gap: logind faz
 HandleLidSwitch; Ash não vê o estado da tampa). Posição em SERIES:
 logo antes de 0131 (pré-requisito textual de 0133, comportamental
 de 0131). Responde TRIAGE Q6 (sim: logind, sem systemctl).
+Feito no lote T4: `cros/0011` (novo, sem original AuraDE): build no NixOS
+sem sysroot — `build/rust/gni_impl/libclang_args.gni` soma aos
+`_libclang_extra_args` o resultado de `exec_script` em
+`build/cros_nix_libclang_args.py` (novo), que devolve os `-isystem` de
+`CROS_NIX_CFLAGS` (exportado pelo build.sh); `[]` quando unset (no-op
+fora do nix). Sem ele, bindgen e Crubit falham por falta dos headers
+do sistema. Posição em SERIES: logo após `cros/0010`.
 Falta escrever (originais AuraDE entre parênteses):
 - `cros/0033` (AUR 0033): `org.cros.HostBridge.Packages` → NotSupported (stub MVP).
 - `cros/0035` (AUR 0035): paleta/tipo Cros (`font_family_cros_*`).

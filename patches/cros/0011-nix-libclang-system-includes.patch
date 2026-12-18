@@ -1,0 +1,64 @@
+diff --git a/build/cros_nix_libclang_args.py b/build/cros_nix_libclang_args.py
+new file mode 100644
+index 0000000000..e8286a2230
+--- /dev/null
++++ b/build/cros_nix_libclang_args.py
+@@ -0,0 +1,27 @@
++#!/usr/bin/env python3
++"""Extra clang args for libclang-based tools on NixOS (Cros).
++
++build/rust/gni_impl/libclang_args.gni calls this via exec_script() at gen
++time. Prints the -isystem dirs from CROS_NIX_CFLAGS (exported by build.sh
++inside nix-shell), one flag per line; prints nothing when unset (no-op for
++normal distro builds).
++"""
++import os
++import sys
++
++
++def main():
++    toks = os.environ.get("CROS_NIX_CFLAGS", "").split()
++    out = []
++    i = 0
++    while i < len(toks):
++        if toks[i] == "-isystem" and i + 1 < len(toks):
++            out += [toks[i], toks[i + 1]]
++            i += 2
++        else:
++            i += 1
++    if out:
++        sys.stdout.write("\n".join(out) + "\n")
++
++
++main()
+diff --git a/build/dotfile_settings.gni b/build/dotfile_settings.gni
+index dc47c40070..9f57326abb 100644
+--- a/build/dotfile_settings.gni
++++ b/build/dotfile_settings.gni
+@@ -27,6 +27,7 @@ build_dotfile_settings = {
+     "//build/config/win/BUILD.gn",
+     "//build/config/win/visual_studio_version.gni",
+     "//build/rust/analyze.gni",
++    "//build/rust/gni_impl/libclang_args.gni",
+     "//build/timestamp.gni",
+     "//build/toolchain/apple/toolchain.gni",
+     "//build/toolchain/BUILD.gn",
+diff --git a/build/rust/gni_impl/libclang_args.gni b/build/rust/gni_impl/libclang_args.gni
+index b36c70779c..ef6e793903 100644
+--- a/build/rust/gni_impl/libclang_args.gni
++++ b/build/rust/gni_impl/libclang_args.gni
+@@ -28,6 +28,14 @@ if (is_win) {
+ # Args that are needed in addition to `{{defines}}`, `{{cflags}}`, etc.
+ _libclang_extra_args = []
+ 
++# Cros (NixOS, sysroot-less): libclang tools (bindgen, Crubit) re-invoke
++# clang outside the toolchain rule, missing the nix system headers. Inject
++# the -isystem dirs from CROS_NIX_CFLAGS (exported by build.sh); the script
++# returns [] when unset, so normal builds are unaffected.
++_libclang_extra_args += exec_script("//build/cros_nix_libclang_args.py",
++                                    [],
++                                    "list lines")
++
+ # libclang will run the system `clang` to find the "resource dir" which it
+ # places before the directory specified in `-isysroot`.
+ # https://github.com/llvm/llvm-project/blob/699e0bed4bfead826e210025bf33e5a1997c018b/clang/lib/Tooling/Tooling.cpp#L499-L510
