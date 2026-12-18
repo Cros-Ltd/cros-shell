@@ -72,6 +72,7 @@ copy_dep() {
     mkdir -p "$(dirname "$dest")"
     install -Dm644 "$src" "$dest"
     [ -x "$src" ] && chmod 755 "$dest"
+    return 0 # [ -x ] && ... falha p/ nao-executaveis; sem isto o set -e aborta o loop
   fi
 }
 while IFS= read -r dep || [ -n "$dep" ]; do copy_dep "$dep"; done < <(sort -u "$runtime_deps")
