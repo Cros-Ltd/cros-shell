@@ -24,9 +24,10 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 if [ "${CROS_RELEASE_INNER:-}" != "1" ]; then
   container="${CROS_RELEASE_CONTAINER:-cros-build}"
   # Retry: `distrobox list` pode falhar sob lock do storage do podman quando
-  # outro container opera em paralelo (falso "ausente" visto em 2026-12-18).
+  # outro container opera em paralelo. Sem -q no grep: com pipefail, o -q
+  # fecha o pipe antes do `list` (lento) terminar → SIGPIPE → falso "ausente".
   for _try in 1 2 3 4; do
-    distrobox list 2>/dev/null | grep -q "[[:space:]]${container}[[:space:]]" && break
+    distrobox list 2>/dev/null | grep "[[:space:]]${container}[[:space:]]" >/dev/null && break
     [ "$_try" = 4 ] && {
       echo "container '${container}' ausente; crie com (shim exigido neste host):" >&2
       echo "  DBX_CONTAINER_MANAGER=\"\$HOME/.local/bin/podman-distrobox-shim\" \\" >&2
