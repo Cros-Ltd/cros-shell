@@ -1,0 +1,5 @@
+# Cros Ash — sabor musl (PÓS-MVP, Task 4 Step 4): ainda não implementado.
+# Quando chegar a hora: derivar do template cports main/chromium
+# (clang/libc++ do sistema, use_custom_libcxx conforme cports) e validar
+# com check-series.sh musl + build no distrobox chimera.
+# Este arquivo existe só para documentar a intenção; build.sh rejeita musl.

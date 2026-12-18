@@ -1,0 +1,10 @@
+# Cros Ash — sabor glibc (MVP): build nativo, sem sysroot ChromeOS,
+# libseat para DRM-master/evdev sem privilégios (patch cros/0010
+# declara use_libseat em build/config/ozone.gni).
+use_sysroot = false
+use_libseat = true
+use_system_libffi = true
+# Toolchain custom (gerado pelo build.sh em <srcdir>/build/cros_nix/BUILD.gn):
+# clang bundled + flags do nix. Host = target (build nativo x64).
+custom_toolchain = "//build/cros_nix:cros_nix_clang_x64"
+host_toolchain = "//build/cros_nix:cros_nix_clang_x64"
