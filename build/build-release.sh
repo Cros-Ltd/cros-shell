@@ -214,7 +214,7 @@ CLANG_BIN="${srcdir}/third_party/llvm-build/Release+Asserts/bin/clang"
 probe="$(mktemp -d "${outdir}/probe.XXXXXX")"
 trap 'rm -rf "$probe"' EXIT
 printf '#include <stdio.h>\nint main(void){puts("probe-ok");return 0;}\n' > "${probe}/hello.c"
-"$CLANG_BIN" --sysroot="$SYSROOT_DIR" "${probe}/hello.c" -o "${probe}/hello"
+"$CLANG_BIN" -fuse-ld=lld --sysroot="$SYSROOT_DIR" "${probe}/hello.c" -o "${probe}/hello"
 readelf -l "${probe}/hello" | grep -i "interpreter" || true
 [ "$("${probe}/hello")" = "probe-ok" ] || { echo "preflight FALHOU" >&2; exit 1; }
 echo "    preflight OK."
