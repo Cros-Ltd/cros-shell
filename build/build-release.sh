@@ -41,10 +41,13 @@ case "$outdir" in /*) ;; *) outdir="$(pwd)/${outdir}" ;; esac
 [ -e "$outdir" ] && [ ! -d "$outdir" ] && { echo "${outdir} existe e não é dir" >&2; exit 2; }
 SERIES="${REPO_ROOT}/patches/SERIES"
 
-echo "==> [0/7] bootstrap mínimo do container (git)"
+echo "==> [0/7] bootstrap mínimo do container (git, file)"
 sudo -n true 2>/dev/null || { echo "sem sudo passwordless no container" >&2; exit 2; }
-if ! command -v git >/dev/null; then
-  sudo apt-get update && sudo apt-get install -y git
+need=""
+command -v git >/dev/null || need="$need git"
+command -v file >/dev/null || need="$need file"
+if [ -n "$need" ]; then
+  sudo apt-get update && sudo apt-get install -y $need
 fi
 
 echo "==> [1/7] verificando série aplicada em ${srcdir}"
