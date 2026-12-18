@@ -1,0 +1,37 @@
+diff --git a/third_party/webrtc/modules/video_capture/linux/pipewire_session.cc b/third_party/webrtc/modules/video_capture/linux/pipewire_session.cc
+index 595fad897d..6ee6683884 100644
+--- a/third_party/webrtc/modules/video_capture/linux/pipewire_session.cc
++++ b/third_party/webrtc/modules/video_capture/linux/pipewire_session.cc
+@@ -48,10 +48,10 @@
+ namespace webrtc {
+ namespace videocapturemodule {
+ 
+-// Checks that the pod matches the expected type and is large enough to hold it.
+-static bool SpaValueIsType(const spa_pod* val, uint32_t type) {
+-  return val->type == type && val->size >= spa_pod_type_size(type);
+-}
++// NOTE: upstream checks the pod type and size via spa_pod_type_size(), which
++// only exists in newer PipeWire; the bullseye sysroot ships 0.3.65, so the
++// call sites below use its equivalent spa_pod_is_*() inlines instead (same
++// type + minimum-body-size check).
+ 
+ VideoType PipeWireRawFormatToVideoType(uint32_t id) {
+   switch (id) {
+@@ -198,7 +198,7 @@ void PipeWireNode::OnNodeParam(void* data,
+   prop = spa_pod_object_find_prop(obj, prop, SPA_FORMAT_VIDEO_framerate);
+   if (prop) {
+     val = spa_pod_get_values(&prop->value, &n_items, &choice);
+-    if (SpaValueIsType(val, SPA_TYPE_Fraction)) {
++    if (spa_pod_is_fraction(val)) {
+       spa_fraction* fract;
+ 
+       fract = static_cast<spa_fraction*>(SPA_POD_BODY(val));
+@@ -279,7 +279,7 @@ bool PipeWireNode::ParseFormat(const spa_pod* param,
+       return false;
+ 
+     val = spa_pod_get_values(&prop->value, &n_items, &choice);
+-    if (!SpaValueIsType(val, SPA_TYPE_Id))
++    if (!spa_pod_is_id(val))
+       return false;
+ 
+     if (choice != SPA_CHOICE_None || n_items < 1)
