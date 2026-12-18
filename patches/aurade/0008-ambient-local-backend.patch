@@ -393,18 +393,19 @@ index d0fea22d14..43d3f399c7 100644
  }
  
 diff --git a/chrome/browser/ash/ambient/ambient_client_impl.cc b/chrome/browser/ash/ambient/ambient_client_impl.cc
-index e4c6f348ab..c0b762c563 100644
+index e4c6f348ab..c18583764e 100644
 --- a/chrome/browser/ash/ambient/ambient_client_impl.cc
 +++ b/chrome/browser/ash/ambient/ambient_client_impl.cc
-@@ -13,6 +13,7 @@
+@@ -13,6 +13,8 @@
  #include "base/check.h"
  #include "base/check_deref.h"
  #include "base/functional/callback.h"
 +#include "base/strings/string_util.h"
++#include "chrome/browser/profiles/profile.h"
  #include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
  #include "chromeos/ash/components/channel/channel_info.h"
  #include "chromeos/ash/components/demo_mode/utils/demo_session_utils.h"
-@@ -78,6 +79,16 @@ bool HasPrimaryAccount(const AccountId& account_id) {
+@@ -78,6 +80,16 @@ bool HasPrimaryAccount(const AccountId& account_id) {
    return identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin);
  }
  
@@ -421,7 +422,7 @@ index e4c6f348ab..c0b762c563 100644
  bool IsEmailDomainSupported(const AccountId& account_id) {
    const std::string email = account_id.GetUserEmail();
    CHECK(!email.empty(), base::NotFatalUntil::M160);
-@@ -122,6 +133,15 @@ bool AmbientClientImpl::IsAmbientModeAllowed() {
+@@ -122,6 +134,15 @@ bool AmbientClientImpl::IsAmbientModeAllowed() {
      return false;
    }
  
@@ -437,7 +438,7 @@ index e4c6f348ab..c0b762c563 100644
    // When this check is removed to start supporting enterprise users,
    // please update kAmbientClientNetworkTag and network annotation tags
    // in ash/ambient package to reflect that this is an enterprise feature.
-@@ -149,6 +169,13 @@ void AmbientClientImpl::RequestAccessToken(GetAccessTokenCallback callback) {
+@@ -149,6 +170,13 @@ void AmbientClientImpl::RequestAccessToken(GetAccessTokenCallback callback) {
        session_manager::SessionManager::Get()->GetActiveSession();
    CHECK(active_session, base::NotFatalUntil::M160);
  
