@@ -31,11 +31,11 @@ if [ "${CROS_RELEASE_INNER:-}" != "1" ]; then
   }
   echo "==> re-executando dentro do distrobox ${container}"
   exec distrobox enter "$container" -- \
-    env CROS_RELEASE_INNER=1 "CROS_RELEASE_JOBS=${CROS_RELEASE_JOBS:-19}" \
+    env CROS_RELEASE_INNER=1 "CROS_RELEASE_JOBS=${CROS_RELEASE_JOBS:-16}" \
     "$SCRIPT_ABS" "$@"
 fi
 
-JOBS="${CROS_RELEASE_JOBS:-19}"
+JOBS="${CROS_RELEASE_JOBS:-16}"
 [ -d "${srcdir}/.git" ] || { echo "${srcdir} não é repo git (rode tools/fetch-src.sh)" >&2; exit 2; }
 case "$outdir" in /*) ;; *) outdir="$(pwd)/${outdir}" ;; esac
 [ -e "$outdir" ] && [ ! -d "$outdir" ] && { echo "${outdir} existe e não é dir" >&2; exit 2; }
@@ -82,6 +82,24 @@ echo "==> [2/7] deps de build do Chromium (apt, no container)"
 echo "==> [3/7] toolchain do Chromium (clang+rust pré-compilados)"
 python3 "${srcdir}/tools/clang/scripts/update.py"
 python3 "${srcdir}/tools/rust/update_rust.py"
+# third_party/llvm-libclang: pacote pré-compilado (libclang.so + bindings
+# python p/ o v8 metagen) removido do tarball lite; restaurado do GCS oficial
+# (bucket/objeto/sha copiados do DEPS do pin 160.0.8177.0).
+if [ ! -f "${srcdir}/third_party/llvm-libclang/bindings/python/clang/cindex.py" ]; then
+  echo "    llvm-libclang do GCS ..."
+  _lc_obj="Linux_x64/rust-libclang-96a18bf5ffa2b24f9cf3d1c731a9eb121c1acad9-5-llvmorg-24-init-17044-gc3223914.tar.xz"
+  _lc_sha="bdfa70274badca548d73b95f353ebc6451c96c6ada1e561c6da880f857f21bb6"
+  _lc_tmp="$(mktemp -d)"; trap 'rm -rf "$_lc_tmp"' EXIT
+  curl -sfL --max-time 300 -o "${_lc_tmp}/libclang.tar.xz" \
+    "https://commondatastorage.googleapis.com/chromium-browser-clang/${_lc_obj}"
+  echo "${_lc_sha}  ${_lc_tmp}/libclang.tar.xz" | sha256sum -c - || exit 1
+  mkdir -p "${srcdir}/third_party/llvm-libclang"
+  tar -xJf "${_lc_tmp}/libclang.tar.xz" -C "${srcdir}/third_party/llvm-libclang"
+  rm -rf "$_lc_tmp"; trap - EXIT
+  [ -f "${srcdir}/third_party/llvm-libclang/bindings/python/clang/cindex.py" ] \
+    || { echo "llvm-libclang pós-download divergente" >&2; exit 1; }
+fi
+echo "    llvm-libclang OK."
 if [ ! -f "${srcdir}/build/util/LASTCHANGE_commit_position.h" ]; then
   python3 - "$srcdir" <<'PYEOF'
 import os, sys
