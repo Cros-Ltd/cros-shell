@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ui/webui/ash/settings/pages/people/account_manager_ui_handler.cc b/chrome/browser/ui/webui/ash/settings/pages/people/account_manager_ui_handler.cc
-index 3703443b8b..0fe24d39e5 100644
+index 3703443b8b..8949e887fb 100644
 --- a/chrome/browser/ui/webui/ash/settings/pages/people/account_manager_ui_handler.cc
 +++ b/chrome/browser/ui/webui/ash/settings/pages/people/account_manager_ui_handler.cc
 @@ -16,6 +16,7 @@
@@ -47,7 +47,7 @@ index 3703443b8b..0fe24d39e5 100644
 +    // so the shared Cros browser profile gets web cookies instead.
 +    content::OpenURLParams params(
 +        GURL(kCrosGoogleAccountWebSigninUrl), content::Referrer(),
-+        WindowOpenDisposition::NEW_FOREGROUND_TAB, ui::PAGE_TRANSITION_LINK,
++        WindowOpenDisposition::kNewForegroundTab, ui::PAGE_TRANSITION_LINK,
 +        /*is_renderer_initiated=*/false);
 +    web_ui()->GetWebContents()->OpenURL(params,
 +                                        /*navigation_handle_callback=*/{});
