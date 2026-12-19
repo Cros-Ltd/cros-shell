@@ -368,6 +368,10 @@ ganha o ramo local-account para o XDG_DOWNLOAD_DIR (espelha
 chamá-lo); capturas de tela vão para XDG_PICTURES_DIR/Screenshots
 (`ChromeCaptureModeDelegate`, pré-criado pela sessão). Posição em
 SERIES: fim (após `aurade/0001`/`0013`, toques prévios no path_util).
+Revisão fix-myfiles: `base::GetHomeDir` mente `/` com o runtime forçado
+(NEO 0014), então o mount era `/` e colidia com os mounts de sistema —
+agora honra $HOME com o switch da sessão; `MountDownloadsVolume` não
+dá mais CHECK: degrada para o MyFiles do perfil com LOG(ERROR).
 Feito: `cros/0023` (novo, sem original): scroll do mouse no fallback
 evdev — `EventConverterEvdevImpl` (que atende mouses com
 USE_EVDEV_GESTURES=false) converte REL_WHEEL/REL_HWHEEL e as
@@ -394,6 +398,10 @@ motor. Settings da Play Store já era gated por IsArcAllowed.
 Posição em SERIES: fim (após `aurade/0136`, único toque prévio).
 Par séance: `cros-open-url` roteia http(s) via xdg-open; o
 cros-browser.desktop sai do cros-session.
+Revisão fix-myfiles: sem o pin do Chrome,
+`InsertPinsAfterChromeAndBeforeFirstPinnedApp` dava CHECK em ordinal
+inválido — agora ancora antes do primeiro pin (ou ordinal inicial com
+a shelf vazia); o CHECK virou gated para não-Cros.
 Feito: `cros/0027` (novo, sem original): nome de exibição das contas
 locais — `EnsureUsersLoaded` preenche `display_name` com o GECOS
 (primeiro campo, fallback login) quando não há nome persistido; o

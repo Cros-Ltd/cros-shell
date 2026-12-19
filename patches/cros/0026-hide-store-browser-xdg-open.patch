@@ -236,3 +236,52 @@ index eaf9a4f5dc..7a36afe353 100644
    std::vector<StaticAppId> app_ids{
        arc::kGmailAppId,
  
+diff --git a/chrome/browser/ui/ash/shelf/chrome_shelf_prefs.cc b/chrome/browser/ui/ash/shelf/chrome_shelf_prefs.cc
+index 367ad7fec1..9703638eac 100644
+--- a/chrome/browser/ui/ash/shelf/chrome_shelf_prefs.cc
++++ b/chrome/browser/ui/ash/shelf/chrome_shelf_prefs.cc
+@@ -261,17 +261,24 @@ bool IsSafeToApplyDefaultPinLayout(Profile* profile) {
+   return true;
+ }
+ 
++// Defined below with the other Cros pin helpers.
++bool IsCrosLocalAccounts();
++
+ // Helper to create and insert pins on the shelf for the set of apps defined in
+ // |app_ids| after Chrome in the first position and before any other pinned app.
+ // If Chrome is not the first pinned app then apps are pinned before any other
+-// app.
++// app. Cros ships no Chrome pin at all; then the pins land in order at the
++// front, anchored before the first pinned app (or the initial ordinal when
++// the shelf is empty).
+ void InsertPinsAfterChromeAndBeforeFirstPinnedApp(
+     app_list::AppListSyncableService* syncable_service,
+     base::span<const std::string> app_ids) {
+-  // Chrome must be pinned at this point.
+   syncer::StringOrdinal chrome_position =
+       syncable_service->GetPinPosition(app_constants::kChromeAppId);
+-  CHECK(chrome_position.IsValid(), base::NotFatalUntil::M162);
++  if (!IsCrosLocalAccounts()) {
++    // Chrome must be pinned at this point.
++    CHECK(chrome_position.IsValid(), base::NotFatalUntil::M162);
++  }
+ 
+   // New pins are inserted after this position.
+   syncer::StringOrdinal after;
+@@ -279,6 +286,16 @@ void InsertPinsAfterChromeAndBeforeFirstPinnedApp(
+   syncer::StringOrdinal before =
+       GetFirstPinnedAppPosition(syncable_service, /*exclude_chrome=*/true);
+ 
++  // Without a Chrome pin every ordinal op below would CHECK-crash on the
++  // invalid position, so anchor somewhere valid. All later comparisons and
++  // insertions only need a valid anchor below |before|.
++  if (!chrome_position.IsValid()) {
++    chrome_position =
++        before.IsValid()
++            ? before.CreateBefore()
++            : syncer::StringOrdinal::CreateInitialOrdinal();
++  }
++
+   if (!before.IsValid()) {
+     before = chrome_position.CreateAfter();
+   }

@@ -75,3 +75,51 @@ index 6754c3fad6..c8021fc4dc 100644
    DownloadPrefs* download_prefs =
        DownloadPrefs::FromBrowserContext(ProfileManager::GetActiveUserProfile());
    // We use the default downloads directory instead of the one that can be
+diff --git a/base/files/file_util_posix.cc b/base/files/file_util_posix.cc
+index 1bc9e08aa3..13b589af0d 100644
+--- a/base/files/file_util_posix.cc
++++ b/base/files/file_util_posix.cc
+@@ -1079,7 +1079,13 @@ bool GetTempDir(FilePath* path) {
+ #if !BUILDFLAG(IS_APPLE)  // Mac implementation is in file_util_apple.mm.
+ FilePath GetHomeDir() {
+ #if BUILDFLAG(IS_CHROMEOS)
+-  if (SysInfo::IsRunningOnChromeOS()) {
++  // Cros local accounts run on real Linux home directories, but this build
++  // forces IsRunningOnChromeOS() true, which would make every caller see "/"
++  // as the home (MountDownloadsVolume then registers "/" and fails against
++  // the /media system mounts). The session switch alone selects local mode.
++  constexpr char kCrosLocalAccountsSwitch[] = "cros-enable-local-accounts";
++  if (SysInfo::IsRunningOnChromeOS() &&
++      !CommandLine::ForCurrentProcess()->HasSwitch(kCrosLocalAccountsSwitch)) {
+     // On Chrome OS chrome::DIR_USER_DATA is overridden with a primary user
+     // homedir once it becomes available. Return / as the safe option.
+     return FilePath("/");
+diff --git a/chrome/browser/ash/file_manager/volume_manager.cc b/chrome/browser/ash/file_manager/volume_manager.cc
+index 24dcec6777..70a752cdf3 100644
+--- a/chrome/browser/ash/file_manager/volume_manager.cc
++++ b/chrome/browser/ash/file_manager/volume_manager.cc
+@@ -1697,10 +1697,21 @@ void VolumeManager::OnSftpGuestOsUnmountCallback(
+ }
+ 
+ void VolumeManager::MountDownloadsVolume(bool read_only) {
+-  const base::FilePath localVolume =
++  base::FilePath localVolume =
+       file_manager::util::GetMyFilesFolderForProfile(profile_);
+-  const bool success = RegisterDownloadsMountPoint(profile_, localVolume);
+-  CHECK(success, base::NotFatalUntil::M160);
++  if (!RegisterDownloadsMountPoint(profile_, localVolume)) {
++    // Cros: never crash the session on a failed MyFiles registration (e.g. an
++    // exotic $HOME overlapping a system mount). Degrade to the profile-local
++    // MyFiles folder, the same fallback GetMyFilesFolderForProfile uses for
++    // profiles without an override.
++    LOG(ERROR) << "Failed to register the MyFiles mount point for "
++               << localVolume.value() << "; falling back to profile MyFiles.";
++    localVolume = profile_->GetPath().AppendASCII("MyFiles");
++    if (!RegisterDownloadsMountPoint(profile_, localVolume)) {
++      LOG(ERROR) << "Failed to register the fallback MyFiles mount point for "
++                 << localVolume.value() << "; mounting it unregistered.";
++    }
++  }
+   DoMountEvent(Volume::CreateForDownloads(localVolume, {}, nullptr, read_only));
+ 
+   // Asynchronously record the disk usage for the downloads path.
