@@ -144,4 +144,5 @@ cros/0032-exo-wayland-socket-group-tolerant.patch
 cros/0033-quick-insert-imebridge-null-check.patch
 cros/0035-files-rename-undo-toast-strings.patch
 cros/0036-xdg-open-with-file-tasks.patch
+cros/0037-xdg-shelf-window-matching.patch
 cros/0038-files-local-volumes-unwatchable.patch

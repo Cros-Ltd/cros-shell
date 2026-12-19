@@ -1,0 +1,250 @@
+diff --git a/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc b/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc
+index 824d509ef5..a69639a376 100644
+--- a/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc
++++ b/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc
+@@ -179,6 +179,54 @@ std::vector<std::string> ParseMimeTypes(const std::string& raw) {
+   return result;
+ }
+ 
++// The executable-basename an Exec line ultimately runs, for window
++// matching: env wrappers are skipped, and Flatpak launches resolve to
++// the flatpak app id argument ("flatpak run [opts] <appid>").
++std::string ExecBasenameForMatching(const std::string& exec) {
++  std::vector<std::string> tokens = SplitExec(exec);
++  size_t i = 0;
++  while (i < tokens.size() &&
++         base::FilePath(tokens[i]).BaseName().value() == "env") {
++    ++i;
++    while (i < tokens.size() &&
++           (tokens[i].starts_with("-") ||
++            tokens[i].find('=') != std::string::npos)) {
++      ++i;
++    }
++  }
++  if (i >= tokens.size()) {
++    return "";
++  }
++  std::string head = base::FilePath(tokens[i]).BaseName().value();
++  if (head == "flatpak") {
++    for (size_t j = i + 1; j < tokens.size(); ++j) {
++      if (tokens[j] == "run") {
++        for (size_t k = j + 1; k < tokens.size(); ++k) {
++          if (!tokens[k].starts_with("-") &&
++              tokens[k].find('=') == std::string::npos) {
++            return tokens[k];
++          }
++        }
++        break;
++      }
++    }
++    return "";
++  }
++  return head;
++}
++
++std::string StripDesktopSuffix(std::string value) {
++  if (base::EndsWith(value, ".desktop")) {
++    value = value.substr(0, value.size() - 8);
++  }
++  return value;
++}
++
++std::string LastDotComponent(const std::string& value) {
++  const size_t dot = value.rfind('.');
++  return dot == std::string::npos ? value : value.substr(dot + 1);
++}
++
+ // Expands the field codes of a desktop Exec line against the intent's
+ // files, per the Desktop Entry spec: %f/%F take local paths, %u/%U take
+ // file:// URLs, %i expands to --icon <icon>, %c/%k to the translated name
+@@ -389,6 +437,67 @@ bool XdgDesktopAppPublisher::IsPublishedAppId(const std::string& app_id) {
+   return !app_id.empty() && published_ids_.count(app_id) > 0;
+ }
+ 
++std::optional<std::string> XdgDesktopAppPublisher::ResolveAppIdForWindow(
++    const std::optional<std::string>& app_id,
++    const std::optional<std::string>& startup_id) const {
++  std::vector<std::string> candidates;
++  for (const auto& maybe : {app_id, startup_id}) {
++    if (maybe && !maybe->empty()) {
++      candidates.push_back(StripDesktopSuffix(*maybe));
++    }
++  }
++  if (candidates.empty() || apps_.empty()) {
++    return std::nullopt;
++  }
++  auto keys_for = [](const DesktopFile& file) {
++    return std::vector<std::string>{
++        file.desktop_id, file.startup_wm_class,
++        ExecBasenameForMatching(file.exec)};
++  };
++  // One pass over strategies: 0=desktop id, 1=StartupWMClass,
++  // 2=Exec basename, 3=last dot component of the candidate. The
++  // case-insensitive round repeats 0-3 lowercased (X11 WM_CLASS class
++  // names are capitalized where desktop ids are not).
++  for (int round = 0; round < 2; ++round) {
++    const bool insensitive = round == 1;
++    auto norm = [&](std::string value) {
++      return insensitive ? base::ToLowerASCII(value) : value;
++    };
++    for (int strategy = 0; strategy < 4; ++strategy) {
++      for (const auto& candidate : candidates) {
++        const std::string want =
++            norm(strategy == 3 ? LastDotComponent(candidate) : candidate);
++        if (want.empty()) {
++          continue;
++        }
++        for (const auto& [desktop_id, file] : apps_) {
++          const std::vector<std::string> keys = keys_for(file);
++          const bool hit =
++              strategy < 3
++                  ? (!keys[strategy].empty() && norm(keys[strategy]) == want)
++                  : std::any_of(keys.begin(), keys.end(), [&](const std::string& k) {
++                      return !k.empty() && norm(k) == want;
++                    });
++          if (hit) {
++            LOG(INFO) << "XDG shelf match app_id="
++                      << (app_id ? *app_id : std::string("(none)"))
++                      << " startup_id="
++                      << (startup_id ? *startup_id : std::string("(none)"))
++                      << " -> xdg:" << desktop_id
++                      << " (strategy " << strategy
++                      << (insensitive ? ", case-insensitive)" : ")");
++            return std::string(kXdgAppIdPrefix) + desktop_id;
++          }
++        }
++      }
++    }
++  }
++  VLOG(1) << "XDG shelf: no published app matches app_id="
++          << (app_id ? *app_id : std::string("(none)")) << " startup_id="
++          << (startup_id ? *startup_id : std::string("(none)"));
++  return std::nullopt;
++}
++
+ XdgDesktopAppPublisher::XdgDesktopAppPublisher(apps::AppServiceProxy* proxy)
+     : AppPublisher(proxy) {
+   RegisterPublisher(apps::AppType::kRemote);
+@@ -495,6 +604,7 @@ bool XdgDesktopAppPublisher::ParseDesktopFile(const base::FilePath& path,
+   file->icon = get_val("Icon");
+   file->categories = ParseCategories(get_val("Categories"));
+   file->mime_types = ParseMimeTypes(get_val("MimeType"));
++  file->startup_wm_class = get_val("StartupWMClass");
+   file->desktop_file_path = path.value();
+   return true;
+ }
+diff --git a/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.h b/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.h
+index c879ab1289..5069974c2b 100644
+--- a/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.h
++++ b/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.h
+@@ -39,6 +39,15 @@ class XdgDesktopAppPublisher : public apps::AppPublisher {
+   // Returns true when |app_id| ("xdg:<desktop_id>") is currently published.
+   static bool IsPublishedAppId(const std::string& app_id);
+ 
++  // Matches a native window to a published app by its exo application id
++  // (Wayland app_id, or X11 WM_CLASS via the satellite) and/or startup id.
++  // Tries, in order: desktop file id, StartupWMClass, Exec basename
++  // (flatpak-aware), and the last dot component of the candidate — each
++  // exactly, then case-insensitively. Returns "xdg:<desktop_id>" or none.
++  std::optional<std::string> ResolveAppIdForWindow(
++      const std::optional<std::string>& app_id,
++      const std::optional<std::string>& startup_id) const;
++
+   XdgDesktopAppPublisher(const XdgDesktopAppPublisher&) = delete;
+   XdgDesktopAppPublisher& operator=(const XdgDesktopAppPublisher&) = delete;
+   ~XdgDesktopAppPublisher() override;
+@@ -72,6 +81,8 @@ class XdgDesktopAppPublisher : public apps::AppPublisher {
+     std::set<std::string> categories;
+     // MimeType= entries, for intent filters ("Open with" in Files).
+     std::vector<std::string> mime_types;
++    // StartupWMClass= entry, for matching X11/Wayland windows to this app.
++    std::string startup_wm_class;
+     // Full path of the .desktop file (for %k Exec substitution).
+     std::string desktop_file_path;
+   };
+diff --git a/chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.cc b/chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.cc
+index 3d7931b53e..cb6dd48aef 100644
+--- a/chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.cc
++++ b/chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.h"
+ 
++#include <optional>
+ #include <utility>
+ 
+ #include "ash/multi_user/multi_user_window_manager.h"
+@@ -115,25 +116,26 @@ void AppServiceAppWindowCrostiniTracker::OnWindowVisibilityChanged(
+ 
+   // Lazily start the XdgDesktopAppPublisher so published "xdg:<desktop_id>"
+   // apps can be mounted as shelf apps.
+-  if (auto* proxy =
+-          apps::AppServiceProxyFactory::GetForProfile(primary_account_profile)) {
+-    chrome::XdgDesktopAppPublisher::Create(proxy);
+-  }
+-
+-  // Xdg-desktop apps are mounted as ordinary shelf apps: match the window via
+-  // the exo application id or the startup WM class against published
+-  // "xdg:<desktop_id>" apps, then add the shelf item through the app service.
+-  if (const auto* id = exo::GetShellApplicationId(window)) {
+-    const std::string app_id = std::string("xdg:") + *id;
+-    if (chrome::XdgDesktopAppPublisher::IsPublishedAppId(app_id)) {
+-      app_service_controller_->AddWindowToShelf(window, ash::ShelfID(app_id));
+-      return;
+-    }
+-  }
+-  if (const auto* id = exo::GetShellStartupId(window)) {
+-    const std::string app_id = std::string("xdg:") + *id;
+-    if (chrome::XdgDesktopAppPublisher::IsPublishedAppId(app_id)) {
+-      app_service_controller_->AddWindowToShelf(window, ash::ShelfID(app_id));
++  auto* proxy =
++      apps::AppServiceProxyFactory::GetForProfile(primary_account_profile);
++  auto* xdg_publisher =
++      proxy ? chrome::XdgDesktopAppPublisher::Create(proxy) : nullptr;
++
++  // Xdg-desktop apps are mounted as ordinary shelf apps: match the window
++  // (Wayland app_id or X11 WM_CLASS/startup id via the satellite) against
++  // published apps — desktop id, StartupWMClass, Exec basename — then add
++  // the shelf item through the app service. All windows of one app share
++  // the item; pinning launches through the publisher's Launch.
++  if (xdg_publisher) {
++    const std::string* shell_app_id = exo::GetShellApplicationId(window);
++    const std::string* shell_startup_id = exo::GetShellStartupId(window);
++    if (auto resolved = xdg_publisher->ResolveAppIdForWindow(
++            shell_app_id ? std::optional<std::string>(*shell_app_id)
++                         : std::nullopt,
++            shell_startup_id ? std::optional<std::string>(*shell_startup_id)
++                             : std::nullopt)) {
++      app_service_controller_->AddWindowToShelf(window,
++                                                ash::ShelfID(*resolved));
+       return;
+     }
+   }
+@@ -262,6 +264,27 @@ std::string AppServiceAppWindowCrostiniTracker::GetShelfAppId(
+   // future, this may be replaced by some way of matching the container that
+   // runs this app with the user that owns it.
+   Profile* primary_account_profile = PrimaryProfile();
++
++  // Cros: XDG desktop apps resolve through the publisher first, so the
++  // instance registry and the shelf item agree on the "xdg:<id>".
++  if (primary_account_profile) {
++    if (auto* proxy = apps::AppServiceProxyFactory::GetForProfile(
++            primary_account_profile)) {
++      if (auto* publisher = chrome::XdgDesktopAppPublisher::Create(proxy)) {
++        const std::string* shell_app_id = exo::GetShellApplicationId(window);
++        const std::string* shell_startup_id = exo::GetShellStartupId(window);
++        if (auto resolved = publisher->ResolveAppIdForWindow(
++                shell_app_id ? std::optional<std::string>(*shell_app_id)
++                             : std::nullopt,
++                shell_startup_id
++                    ? std::optional<std::string>(*shell_startup_id)
++                    : std::nullopt)) {
++          return *resolved;
++        }
++      }
++    }
++  }
++
+   std::string shelf_app_id = guest_os::GetGuestOsShelfAppId(
+       primary_account_profile, exo::GetShellApplicationId(window),
+       exo::GetShellStartupId(window));

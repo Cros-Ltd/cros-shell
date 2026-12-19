@@ -487,3 +487,10 @@ volumes locais marcados non-watchable nas contas locais — o watcher
 de diretório nunca entrega eventos para esses mounts sobrepostos e a
 lista ficava stale após colar/excluir; assim o DirectoryModel rescana
 ao fim das IO tasks.
+Feito no L6b (item 2): `cros/0037` (novo): matching janela→app XDG
+para a shelf — o publisher resolve app_id/startup_id contra desktop
+id, `StartupWMClass` e basename do Exec (flatpak-aware), exato e depois
+case-insensitive, com fallback no último componente do app_id
+reverse-DNS; usado tanto no `OnWindowVisibilityChanged` quanto no
+`GetShelfAppId` do tracker (instância e item concordam). Conceito do
+matching do AuraDE Labs `0021` adaptado aos ids do exo.
