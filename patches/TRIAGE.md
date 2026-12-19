@@ -382,3 +382,15 @@ dar Super ao overview no desktop; num Chromebook a tecla física
 manda MEDIA_LAUNCH_APP1). Back/refresh/fullscreen/brightness/volume
 já estavam ligados; Search chega como BROWSER_SEARCH pelo rewriter.
 Posição em SERIES: fim (após `aurade/0006`, único toque prévio).
+Feito: `cros/0026` (novo; cobre o backlog "cros/0019 esconder Play
+Store/ARC" — o número 0019 já era do libinput): sem loja/navegador
+próprios — pins padrão viram Files/Terminal/Settings; migração
+`cros-default` despinna Chrome/Play Store/Mall/Google Apps em perfis
+existentes e pula EnsureChromePinned + pins Gemini/NB/Mall; Mall
+desabilitado (`IsAppEnabled`); launcher esconde kChromeAppId,
+Play Store e Mall; `CrosBrowserService::OpenURL` manda http(s) ao
+`platform_util::OpenExternal` (xdg-open no host), file:// segue no
+motor. Settings da Play Store já era gated por IsArcAllowed.
+Posição em SERIES: fim (após `aurade/0136`, único toque prévio).
+Par séance: `cros-open-url` roteia http(s) via xdg-open; o
+cros-browser.desktop sai do cros-session.

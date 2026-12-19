@@ -1,0 +1,238 @@
+diff --git a/chrome/browser/ash/app_list/app_service/app_service_app_model_builder.cc b/chrome/browser/ash/app_list/app_service/app_service_app_model_builder.cc
+index 21905fad67..9a1c3ffb45 100644
+--- a/chrome/browser/ash/app_list/app_service/app_service_app_model_builder.cc
++++ b/chrome/browser/ash/app_list/app_service/app_service_app_model_builder.cc
+@@ -4,10 +4,16 @@
+ 
+ #include "chrome/browser/ash/app_list/app_service/app_service_app_model_builder.h"
+ 
++#include <string>
++
+ #include "ash/public/cpp/app_list/app_list_types.h"
++#include "ash/webui/mall/app_id.h"
+ #include "base/check_deref.h"
++#include "base/command_line.h"
+ #include "chrome/browser/ash/app_list/app_service/app_service_app_item.h"
+ #include "chrome/browser/ash/arc/arc_util.h"
++#include "chromeos/ash/experiences/arc/app/arc_app_constants.h"
++#include "components/app_constants/constants.h"
+ #include "components/services/app_service/public/cpp/app_types.h"
+ #include "components/services/app_service/public/cpp/app_update.h"
+ #include "components/sync/protocol/app_list_specifics.pb.h"
+@@ -16,6 +22,17 @@
+ namespace {
+ 
+ bool ShouldShowInLauncher(const apps::AppUpdate& update) {
++  // Cros ships no browser, Play Store, or app discovery of its own: hide
++  // their tiles on local accounts even if a publisher offers them.
++  constexpr char kCrosLocalAccountsSwitch[] = "cros-enable-local-accounts";
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
++          kCrosLocalAccountsSwitch)) {
++    const std::string& app_id = update.AppId();
++    if (app_id == app_constants::kChromeAppId ||
++        app_id == arc::kPlayStoreAppId || app_id == ash::kMallSystemAppId) {
++      return false;
++    }
++  }
+   switch (update.Readiness()) {
+     case apps::Readiness::kReady:
+     case apps::Readiness::kDisabledByUser:
+diff --git a/chrome/browser/ash/dbus/cros_browser_service.cc b/chrome/browser/ash/dbus/cros_browser_service.cc
+index c43111f918..10b0914455 100644
+--- a/chrome/browser/ash/dbus/cros_browser_service.cc
++++ b/chrome/browser/ash/dbus/cros_browser_service.cc
+@@ -10,6 +10,7 @@
+ #include "ash/public/cpp/new_window_delegate.h"
+ #include "base/functional/bind.h"
+ #include "base/logging.h"
++#include "chrome/browser/platform_util.h"
+ #include "chrome/browser/profiles/profile_manager.h"
+ #include "dbus/bus.h"
+ #include "dbus/message.h"
+@@ -91,8 +92,23 @@ void CrosBrowserService::HandleOpenUrl(
+             "Only web pages and local files open here"));
+     return;
+   }
++  Profile* profile = ProfileManager::GetActiveUserProfile();
++  if (!profile) {
++    std::move(response_sender)
++        .Run(dbus::ErrorResponse::FromMethodCall(method_call, kFailedError,
++                                                 "Nobody is signed in"));
++    return;
++  }
++  // Cros ships no browser of its own: web links open in the distro's
++  // default browser (xdg-open on a host install). Local files still open
++  // in the built-in engine surface.
++  if (url.SchemeIsHTTPOrHTTPS()) {
++    platform_util::OpenExternal(profile, url);
++    std::move(response_sender).Run(dbus::Response::FromMethodCall(method_call));
++    return;
++  }
+   NewWindowDelegate* delegate = NewWindowDelegate::GetInstance();
+-  if (!delegate || !ProfileManager::GetActiveUserProfile()) {
++  if (!delegate) {
+     std::move(response_sender)
+         .Run(dbus::ErrorResponse::FromMethodCall(method_call, kFailedError,
+                                                  "Nobody is signed in"));
+diff --git a/chrome/browser/ash/system_web_apps/apps/mall_system_web_app_info.cc b/chrome/browser/ash/system_web_apps/apps/mall_system_web_app_info.cc
+index 1333b2802e..96f71fa8b5 100644
+--- a/chrome/browser/ash/system_web_apps/apps/mall_system_web_app_info.cc
++++ b/chrome/browser/ash/system_web_apps/apps/mall_system_web_app_info.cc
+@@ -9,6 +9,7 @@
+ #include "ash/strings/grit/ash_strings.h"
+ #include "ash/webui/grit/ash_mall_cros_app_resources.h"
+ #include "ash/webui/mall/url_constants.h"
++#include "base/command_line.h"
+ #include "base/feature_list.h"
+ #include "chrome/browser/apps/user_type_filter.h"
+ #include "chrome/browser/ash/system_web_apps/apps/system_web_app_install_utils.h"
+@@ -60,6 +61,13 @@ bool MallSystemAppDelegate::IsAppEnabled() const {
+   if (ash::switches::IsRevenBranding()) {
+     return false;
+   }
++  // Cros has no app store or app discovery: Mall ("Apps e jogos") stays
++  // uninstalled on local accounts.
++  constexpr char kCrosLocalAccountsSwitch[] = "cros-enable-local-accounts";
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
++          kCrosLocalAccountsSwitch)) {
++    return false;
++  }
+   return true;
+ }
+ 
+diff --git a/chrome/browser/ui/ash/shelf/chrome_shelf_prefs.cc b/chrome/browser/ui/ash/shelf/chrome_shelf_prefs.cc
+index 0d97093d98..367ad7fec1 100644
+--- a/chrome/browser/ui/ash/shelf/chrome_shelf_prefs.cc
++++ b/chrome/browser/ui/ash/shelf/chrome_shelf_prefs.cc
+@@ -20,6 +20,7 @@
+ #include "ash/webui/projector_app/public/cpp/projector_app_constants.h"
+ #include "base/check.h"
+ #include "base/check_op.h"
++#include "base/command_line.h"
+ #include "base/containers/extend.h"
+ #include "base/containers/span.h"
+ #include "base/feature_list.h"
+@@ -43,6 +44,7 @@
+ #include "chrome/browser/ui/ash/system_web_apps/system_web_app_ui_utils.h"
+ #include "chromeos/ash/components/default_pinned_apps/default_pinned_apps.h"
+ #include "chromeos/ash/components/file_manager/app_id.h"
++#include "chromeos/ash/experiences/arc/app/arc_app_constants.h"
+ #include "components/app_constants/constants.h"
+ #include "components/pref_registry/pref_registry_syncable.h"
+ #include "components/prefs/pref_registry.h"
+@@ -435,6 +437,37 @@ void SetPreloadPinComplete(Profile* profile) {
+   update->Append(kPreloadPinnedAppsKey);
+ }
+ 
++constexpr char kCrosLocalAccountsSwitch[] = "cros-enable-local-accounts";
++constexpr char kCrosDefaultPinsKey[] = "cros-default";
++
++bool IsCrosLocalAccounts() {
++  return base::CommandLine::ForCurrentProcess()->HasSwitch(
++      kCrosLocalAccountsSwitch);
++}
++
++// Cros ships no Google apps, Play Store, Mall, or browser of its own.
++// Unpin them once per profile so returning profiles shed the stock pins;
++// fresh profiles never get them (see default_pinned_apps).
++void RemoveCrosHiddenPins(
++    Profile* profile,
++    app_list::AppListSyncableService* syncable_service) {
++  if (profile->GetPrefs()
++          ->GetList(GetShelfDefaultPinLayoutPref())
++          .contains(kCrosDefaultPinsKey)) {
++    return;
++  }
++  for (const char* app_id :
++       {app_constants::kChromeAppId, arc::kPlayStoreAppId,
++        arc::kGooglePhotosAppId, ash::kMallSystemAppId, ash::kGmailAppId,
++        ash::kGoogleCalendarAppId, ash::kMessagesAppId, ash::kGoogleMeetAppId,
++        ash::kYoutubeAppId, ash::kGeminiAppId, ash::kNotebookLmAppId}) {
++    syncable_service->RemovePinPosition(app_id);
++  }
++  ScopedListPrefUpdate update(profile->GetPrefs(),
++                              GetShelfDefaultPinLayoutPref());
++  update->Append(kCrosDefaultPinsKey);
++}
++
+ }  // namespace
+ 
+ ChromeShelfPrefs::ChromeShelfPrefs(Profile* profile) : profile_(profile) {}
+@@ -540,17 +573,23 @@ std::vector<ash::ShelfID> ChromeShelfPrefs::GetPinnedAppsFromSync(
+   if (ShouldPerformConsistencyMigrations()) {
+     needs_consistency_migrations_ = false;
+     MigrateFilesChromeAppToSWA();
+-    EnsureChromePinned();
++    if (!IsCrosLocalAccounts()) {
++      EnsureChromePinned();
++    }
+     EnsureProjectorShelfPinConsistency();
+   }
+ 
++  if (IsCrosLocalAccounts()) {
++    RemoveCrosHiddenPins(profile_, syncable_service);
++  }
++
+   // This migration must be run outside of the consistency migrations block
+   // since the timing can occur later, after apps have been synced.
+   if (!DidAddDefaultApps() && ShouldAddDefaultApps()) {
+     AddDefaultApps();
+   }
+ 
+-  if (IsSafeToApplyDefaultPinLayout(profile_)) {
++  if (!IsCrosLocalAccounts() && IsSafeToApplyDefaultPinLayout(profile_)) {
+     AddGeminiAppPinIfNeeded(profile_, helper, syncable_service);
+     AddNotebookLmAppPinIfNeeded(profile_, syncable_service);
+     AddMallPinIfNeeded(profile_, syncable_service);
+diff --git a/chromeos/ash/components/default_pinned_apps/default_pinned_apps.cc b/chromeos/ash/components/default_pinned_apps/default_pinned_apps.cc
+index eaf9a4f5dc..7a36afe353 100644
+--- a/chromeos/ash/components/default_pinned_apps/default_pinned_apps.cc
++++ b/chromeos/ash/components/default_pinned_apps/default_pinned_apps.cc
+@@ -7,6 +7,7 @@
+ #include "ash/constants/ash_switches.h"
+ #include "ash/constants/web_app_id_constants.h"
+ #include "ash/webui/mall/app_id.h"
++#include "base/command_line.h"
+ #include "build/branding_buildflags.h"
+ #include "chromeos/ash/components/file_manager/app_id.h"
+ #include "chromeos/ash/experiences/arc/app/arc_app_constants.h"
+@@ -15,10 +16,27 @@
+ 
+ namespace {
+ 
++// The Terminal system web app id (guest_os::kTerminalSystemAppId, declared
++// in a layer this file cannot include).
++constexpr char kCrosTerminalAppId[] = "fhicihalidkgcimdmhpohldehjmcabcf";
++
+ std::vector<StaticAppId> GetDefaultPinnedApps(
+     content::BrowserContext* browser_context) {
+   std::vector<StaticAppId> app_ids;
+ 
++  // Cros ships no Google apps, Play Store, or browser of its own: fresh
++  // profiles pin Files, Terminal, and Settings only.
++  constexpr char kCrosLocalAccountsSwitch[] = "cros-enable-local-accounts";
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
++          kCrosLocalAccountsSwitch)) {
++    app_ids.insert(app_ids.end(), {
++                                        file_manager::kFileManagerSwaAppId,
++                                        kCrosTerminalAppId,
++                                        ash::kSettingsAppId,
++                                    });
++    return app_ids;
++  }
++
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+   app_ids.push_back(ash::kGeminiAppId);
+   app_ids.push_back(ash::kNotebookLmAppId);
+@@ -43,6 +61,11 @@ std::vector<StaticAppId> GetDefaultPinnedApps(
+ 
+ std::vector<StaticAppId> GetTabletFormFactorDefaultPinnedApps(
+     content::BrowserContext* browser_context) {
++  constexpr char kCrosLocalAccountsSwitch[] = "cros-enable-local-accounts";
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
++          kCrosLocalAccountsSwitch)) {
++    return GetDefaultPinnedApps(browser_context);
++  }
+   std::vector<StaticAppId> app_ids{
+       arc::kGmailAppId,
+ 
