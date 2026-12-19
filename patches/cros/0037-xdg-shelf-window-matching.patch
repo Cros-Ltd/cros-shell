@@ -189,7 +189,7 @@ index c879ab1289..984d6316d1 100644
      std::string desktop_file_path;
    };
 diff --git a/chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.cc b/chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.cc
-index 3d7931b53e..c18803597a 100644
+index 3d7931b53e..5840a9f9e2 100644
 --- a/chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.cc
 +++ b/chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.cc
 @@ -4,6 +4,7 @@
@@ -200,7 +200,11 @@ index 3d7931b53e..c18803597a 100644
  #include <utility>
  
  #include "ash/multi_user/multi_user_window_manager.h"
-@@ -15,6 +16,7 @@
+@@ -12,9 +13,11 @@
+ #include "ash/shell.h"
+ #include "ash/wm/window_state.h"
+ #include "base/check.h"
++#include "base/command_line.h"
  #include "base/check_deref.h"
  #include "base/containers/flat_tree.h"
  #include "base/logging.h"
@@ -208,7 +212,7 @@ index 3d7931b53e..c18803597a 100644
  #include "base/system/sys_info.h"
  #include "base/time/time.h"
  #include "chrome/browser/apps/app_service/app_service_proxy.h"
-@@ -115,25 +117,27 @@ void AppServiceAppWindowCrostiniTracker::OnWindowVisibilityChanged(
+@@ -115,25 +118,27 @@ void AppServiceAppWindowCrostiniTracker::OnWindowVisibilityChanged(
  
    // Lazily start the XdgDesktopAppPublisher so published "xdg:<desktop_id>"
    // apps can be mounted as shelf apps.
@@ -255,7 +259,7 @@ index 3d7931b53e..c18803597a 100644
        return;
      }
    }
-@@ -262,6 +266,28 @@ std::string AppServiceAppWindowCrostiniTracker::GetShelfAppId(
+@@ -262,6 +267,28 @@ std::string AppServiceAppWindowCrostiniTracker::GetShelfAppId(
    // future, this may be replaced by some way of matching the container that
    // runs this app with the user that owns it.
    Profile* primary_account_profile = PrimaryProfile();
@@ -284,3 +288,20 @@ index 3d7931b53e..c18803597a 100644
    std::string shelf_app_id = guest_os::GetGuestOsShelfAppId(
        primary_account_profile, exo::GetShellApplicationId(window),
        exo::GetShellStartupId(window));
+@@ -293,7 +320,15 @@ Profile* AppServiceAppWindowCrostiniTracker::PrimaryProfile() const {
+   // come back empty in an Cros session, and then no Linux application window
+   // was ever matched to its app: none had a shelf item or a running dot,
+   // however it was started.
+-  if (!profile && !base::SysInfo::IsRunningOnChromeOS()) {
++  // Cros: IsRunningOnChromeOS() is forced true in this build (neolacros/
++  // 0014), which made the !IsRunningOnChromeOS() gate below dead and left
++  // local-account sessions with a null profile — no Linux app window was
++  // ever matched to a shelf item. Gate on the session switch instead,
++  // the same discriminator cros/0022 uses.
++  constexpr char kCrosLocalAccountsSwitch[] = "cros-enable-local-accounts";
++  if (!profile &&
++      base::CommandLine::ForCurrentProcess()->HasSwitch(
++          kCrosLocalAccountsSwitch)) {
+     static bool logged = false;
+     LOG_IF(WARNING, !std::exchange(logged, true))
+         << "Cros: Linux app windows are matched in the shelf's profile";
