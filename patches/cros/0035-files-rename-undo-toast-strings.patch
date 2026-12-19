@@ -1,0 +1,20 @@
+diff --git a/chrome/browser/ash/file_manager/file_manager_string_util.cc b/chrome/browser/ash/file_manager/file_manager_string_util.cc
+index 7d78501c14..274885cdc5 100644
+--- a/chrome/browser/ash/file_manager/file_manager_string_util.cc
++++ b/chrome/browser/ash/file_manager/file_manager_string_util.cc
+@@ -965,6 +965,15 @@ void AddStringsGeneric(base::DictValue* dict) {
+   SET_STRING("TYPE_COLUMN_LABEL", IDS_FILE_BROWSER_TYPE_COLUMN_LABEL);
+   SET_STRING("UNDO_DELETE_ACTION_LABEL",
+              IDS_FILE_BROWSER_UNDO_DELETE_ACTION_LABEL);
++  // Cros rename-undo toast (aurade/0069): the strings exist in the .grdp
++  // but were never exported to the page, so the first rename in the stock
++  // UI died on a "Could not find value" assertion dialog.
++  SET_STRING("CROS_UNDO_ACTION_LABEL",
++             IDS_FILE_BROWSER_CROS_UNDO_ACTION_LABEL);
++  SET_STRING("CROS_RENAME_UNDO_TOAST",
++             IDS_FILE_BROWSER_CROS_RENAME_UNDO_TOAST);
++  SET_STRING("CROS_RENAME_UNDO_FAILED",
++             IDS_FILE_BROWSER_CROS_RENAME_UNDO_FAILED);
+   SET_STRING("RESTORE_ACTION_LABEL", IDS_FILE_BROWSER_RESTORE_ACTION_LABEL);
+   SET_STRING("UNDO_DELETE_ONE", IDS_FILE_BROWSER_UNDO_DELETE_ONE);
+   SET_STRING("UNDO_DELETE_SOME", IDS_FILE_BROWSER_UNDO_DELETE_SOME);

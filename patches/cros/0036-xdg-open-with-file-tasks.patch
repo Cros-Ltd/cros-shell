@@ -1,0 +1,434 @@
+diff --git a/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc b/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc
+index e9778b6e0f..824d509ef5 100644
+--- a/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc
++++ b/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc
+@@ -24,14 +24,24 @@
+ #include "base/process/launch.h"
+ #include "base/process/process.h"
+ #include "base/strings/string_split.h"
++#include "base/strings/string_util.h"
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/task/thread_pool.h"
++#include "chrome/browser/apps/app_service/app_service_proxy.h"
++#include "chrome/browser/apps/app_service/intent_util.h"
++#include "chrome/browser/ash/file_manager/fileapi_util.h"
++#include "chrome/browser/ash/file_manager/path_util.h"
+ #include "components/app_constants/constants.h"
+ #include "components/exo/shell_surface_util.h"
+ #include "components/services/app_service/public/cpp/app_launch_util.h"
+ #include "components/services/app_service/public/cpp/app_types.h"
+ #include "components/services/app_service/public/cpp/icon_effects.h"
+ #include "components/services/app_service/public/cpp/icon_types.h"
++#include "components/services/app_service/public/cpp/intent.h"
++#include "components/services/app_service/public/cpp/intent_util.h"
++#include "net/base/filename_util.h"
++#include "storage/browser/file_system/file_system_context.h"
++#include "storage/browser/file_system/file_system_url.h"
+ #include "ui/gfx/image/image.h"
+ 
+ namespace chrome {
+@@ -39,6 +49,11 @@ namespace {
+ 
+ constexpr char kXdgAppIdPrefix[] = "xdg:";
+ 
++// Activity name carried by every XDG intent filter. Files' default-task
++// selection (cros/0036, file_tasks.cc) matches this same literal when it
++// honors the distro's mimeapps.list default.
++constexpr char kXdgIntentActivity[] = "xdg-view";
++
+ // Parses a simple "Key=Value" desktop file; malformed lines are skipped.
+ std::map<std::string, std::string> ParseDesktopFileLines(
+     const base::FilePath& path) {
+@@ -147,6 +162,98 @@ std::set<std::string> ParseCategories(const std::string& raw) {
+   return categories;
+ }
+ 
++// Parses a MimeType= value into file mime types. Scheme handlers
++// (x-scheme-handler/*) and content types (x-content/*) are not file types
++// and would never match a Files intent, so they are dropped.
++std::vector<std::string> ParseMimeTypes(const std::string& raw) {
++  std::vector<std::string> result;
++  for (const auto& mime_type : base::SplitString(
++           raw, ";", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY)) {
++    if (mime_type.find('/') == std::string::npos ||
++        base::StartsWith(mime_type, "x-scheme-handler/") ||
++        base::StartsWith(mime_type, "x-content/")) {
++      continue;
++    }
++    result.push_back(mime_type);
++  }
++  return result;
++}
++
++// Expands the field codes of a desktop Exec line against the intent's
++// files, per the Desktop Entry spec: %f/%F take local paths, %u/%U take
++// file:// URLs, %i expands to --icon <icon>, %c/%k to the translated name
++// and the desktop file path. When the Exec has no file code at all, the
++// paths are appended (editors and players accept that form).
++std::vector<std::string> ExpandDesktopExec(
++    const std::string& exec,
++    const std::vector<base::FilePath>& paths,
++    const std::vector<std::string>& urls,
++    const std::string& name,
++    const std::string& icon,
++    const std::string& desktop_file_path) {
++  std::vector<std::string> result;
++  bool saw_file_code = false;
++  auto replace_codes = [&](std::string token) {
++    auto subst = [&](const char* code, const std::string& value) {
++      size_t pos;
++      while ((pos = token.find(code)) != std::string::npos) {
++        token.replace(pos, 2, value);
++      }
++    };
++    if (!paths.empty()) {
++      subst("%f", paths.front().value());
++      subst("%F", paths.front().value());
++    }
++    if (!urls.empty()) {
++      subst("%u", urls.front());
++      subst("%U", urls.front());
++    }
++    subst("%c", name);
++    subst("%k", desktop_file_path);
++    subst("%i", icon);
++    subst("%%", "%");
++    return token;
++  };
++  for (const auto& token : SplitExec(exec)) {
++    if (token == "%f" || token == "%F") {
++      saw_file_code = true;
++      for (const auto& path : paths) {
++        result.push_back(path.value());
++      }
++    } else if (token == "%u" || token == "%U") {
++      saw_file_code = true;
++      for (const auto& url : urls) {
++        result.push_back(url);
++      }
++    } else if (token == "%i") {
++      result.push_back("--icon");
++      result.push_back(icon);
++    } else if (token == "%c") {
++      result.push_back(name);
++    } else if (token == "%k") {
++      result.push_back(desktop_file_path);
++    } else if (token == "%%") {
++      result.push_back("%");
++    } else if (token.find('%') != std::string::npos) {
++      if (token.find("%f") != std::string::npos ||
++          token.find("%F") != std::string::npos ||
++          token.find("%u") != std::string::npos ||
++          token.find("%U") != std::string::npos) {
++        saw_file_code = true;
++      }
++      result.push_back(replace_codes(token));
++    } else {
++      result.push_back(token);
++    }
++  }
++  if (!saw_file_code) {
++    for (const auto& path : paths) {
++      result.push_back(path.value());
++    }
++  }
++  return result;
++}
++
+ // Resolves a desktop file's Icon value to a readable image file.
+ //
+ // An absolute path is used as is. A themed name is looked up where real
+@@ -347,6 +454,18 @@ void XdgDesktopAppPublisher::Rescan() {
+     // apps are exactly what both must list.
+     app->show_in_launcher = true;
+     app->show_in_search = true;
++    app->show_in_shelf = true;
++    // Advertise the desktop file's MimeType= as an intent filter so Files'
++    // "Open with" (AppService file tasks) lists this app for matching
++    // files, the same mechanism GuestOS apps use for their .desktop files.
++    if (!file.mime_types.empty()) {
++      app->handles_intents = true;
++      const bool include_directories =
++          std::ranges::contains(file.mime_types, "inode/directory");
++      app->intent_filters = apps::IntentFilters{apps_util::CreateFileFilter(
++          {apps_util::kIntentActionView}, file.mime_types,
++          /*file_extensions=*/{}, kXdgIntentActivity, include_directories)};
++    }
+     // Without an icon_key the app-list icon loader never asks the
+     // publisher for artwork (OnAppUpdate gates on IconKeyChanged).
+     app->icon_key = apps::IconKey(apps::IconEffects::kNone);
+@@ -375,6 +494,8 @@ bool XdgDesktopAppPublisher::ParseDesktopFile(const base::FilePath& path,
+   file->exec = get_val("Exec");
+   file->icon = get_val("Icon");
+   file->categories = ParseCategories(get_val("Categories"));
++  file->mime_types = ParseMimeTypes(get_val("MimeType"));
++  file->desktop_file_path = path.value();
+   return true;
+ }
+ 
+@@ -468,4 +589,64 @@ void XdgDesktopAppPublisher::LaunchAppWithParams(
+          /*window_info=*/nullptr);
+ }
+ 
++void XdgDesktopAppPublisher::LaunchAppWithIntent(
++    const std::string& app_id,
++    int32_t event_flags,
++    apps::IntentPtr intent,
++    apps::LaunchSource launch_source,
++    apps::WindowInfoPtr window_info,
++    apps::LaunchCallback callback) {
++  auto finish = [&](apps::LaunchResult result) {
++    if (!callback.is_null()) {
++      std::move(callback).Run(result);
++    }
++  };
++  std::string desktop_id = app_id;
++  if (desktop_id.rfind(kXdgAppIdPrefix, 0) == 0) {
++    desktop_id = desktop_id.substr(strlen(kXdgAppIdPrefix));
++  }
++  auto it = apps_.find(desktop_id);
++  if (it == apps_.end() || it->second.exec.empty() || !intent) {
++    finish(apps::LaunchResult::kFailed);
++    return;
++  }
++  // Resolve the intent's filesystem URLs to local paths. Files hands us
++  // external-volume URLs whose cracked path is the real local path.
++  std::vector<base::FilePath> paths;
++  std::vector<std::string> urls;
++  Profile* profile = proxy() ? proxy()->profile() : nullptr;
++  storage::FileSystemContext* context =
++      profile ? file_manager::util::GetFileManagerFileSystemContext(profile)
++              : nullptr;
++  for (const auto& file : intent->files) {
++    base::FilePath path;
++    if (context) {
++      path = file_manager::util::ConvertFileSystemURLToPathForSharingWithArc(
++          context->CrackURLInFirstPartyContext(file->url));
++    }
++    if (path.empty() || !base::PathExists(path)) {
++      if (!net::FileURLToFilePath(file->url, &path) || path.empty()) {
++        continue;
++      }
++    }
++    paths.push_back(path);
++    urls.push_back(net::FilePathToFileURL(path).spec());
++  }
++  std::vector<std::string> args =
++      ExpandDesktopExec(it->second.exec, paths, urls, it->second.name,
++                        it->second.icon, it->second.desktop_file_path);
++  args.erase(std::remove(args.begin(), args.end(), ""), args.end());
++  LOG(INFO) << "XDG intent launch for " << app_id << " files=" << paths.size()
++            << " argv0=" << (args.empty() ? "" : args.front());
++  if (args.empty()) {
++    finish(apps::LaunchResult::kFailed);
++    return;
++  }
++  base::LaunchOptions options;
++  SetLinuxAppEnvironment(&options);
++  base::Process process = base::LaunchProcess(args, options);
++  finish(process.IsValid() ? apps::LaunchResult::kSuccess
++                           : apps::LaunchResult::kFailed);
++}
++
+ }  // namespace chrome
+diff --git a/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.h b/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.h
+index 59003f0369..c879ab1289 100644
+--- a/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.h
++++ b/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.h
+@@ -50,6 +50,12 @@ class XdgDesktopAppPublisher : public apps::AppPublisher {
+               apps::WindowInfoPtr window_info) override;
+   void LaunchAppWithParams(apps::AppLaunchParams&& params,
+                            apps::LaunchCallback callback) override;
++  void LaunchAppWithIntent(const std::string& app_id,
++                           int32_t event_flags,
++                           apps::IntentPtr intent,
++                           apps::LaunchSource launch_source,
++                           apps::WindowInfoPtr window_info,
++                           apps::LaunchCallback callback) override;
+   void LoadIcon(const std::string& app_id,
+                 const apps::IconKey& icon_key,
+                 apps::IconType icon_type,
+@@ -64,6 +70,10 @@ class XdgDesktopAppPublisher : public apps::AppPublisher {
+     std::string exec;
+     std::string icon;
+     std::set<std::string> categories;
++    // MimeType= entries, for intent filters ("Open with" in Files).
++    std::vector<std::string> mime_types;
++    // Full path of the .desktop file (for %k Exec substitution).
++    std::string desktop_file_path;
+   };
+ 
+   explicit XdgDesktopAppPublisher(apps::AppServiceProxy* proxy);
+diff --git a/chrome/browser/ash/file_manager/app_service_file_tasks.cc b/chrome/browser/ash/file_manager/app_service_file_tasks.cc
+index 502b4b60aa..b3ee7d1d70 100644
+--- a/chrome/browser/ash/file_manager/app_service_file_tasks.cc
++++ b/chrome/browser/ash/file_manager/app_service_file_tasks.cc
+@@ -92,8 +92,13 @@ TaskType GetTaskType(apps::AppType app_type) {
+       return TASK_TYPE_BRUSCHETTA_APP;
+     case apps::AppType::kCrostini:
+       return TASK_TYPE_CROSTINI_APP;
+-    case apps::AppType::kUnknown:
+     case apps::AppType::kRemote:
++      // Cros: XDG desktop apps are published as kRemote ("xdg:<id>") and
++      // execute through AppService intents like Crostini apps; the XDG
++      // publisher implements LaunchAppWithIntent. TASK_TYPE_UNKNOWN would
++      // be rejected by ParseTaskID and never reach ExecuteFileTask.
++      return TASK_TYPE_CROSTINI_APP;
++    case apps::AppType::kUnknown:
+     case apps::AppType::kBorealis:
+     case apps::AppType::kPluginVm:
+       return TASK_TYPE_UNKNOWN;
+@@ -241,12 +246,19 @@ void FindAppServiceTasks(Profile* profile,
+       apps::AppType::kSystemWeb, apps::AppType::kChromeApp,
+       apps::AppType::kExtension, apps::AppType::kBruschetta,
+       apps::AppType::kCrostini,
++      // Cros: XDG desktop apps (kRemote, "xdg:" prefix only — other
++      // kRemote publishers keep the upstream exclusion).
++      apps::AppType::kRemote,
+   };
+   for (auto& launch_entry : intent_launch_info) {
+     auto app_type = proxy->AppRegistryCache().GetAppType(launch_entry.app_id);
+     if (!std::ranges::contains(supported_app_types, app_type)) {
+       continue;
+     }
++    if (app_type == apps::AppType::kRemote &&
++        !base::StartsWith(launch_entry.app_id, "xdg:")) {
++      continue;
++    }
+ 
+     if (app_type == apps::AppType::kChromeApp ||
+         app_type == apps::AppType::kExtension) {
+diff --git a/chrome/browser/ash/file_manager/file_tasks.cc b/chrome/browser/ash/file_manager/file_tasks.cc
+index 26f1277095..8c5fa8d387 100644
+--- a/chrome/browser/ash/file_manager/file_tasks.cc
++++ b/chrome/browser/ash/file_manager/file_tasks.cc
+@@ -8,6 +8,7 @@
+ 
+ #include <algorithm>
+ #include <cstddef>
++#include <cstdlib>
+ #include <iterator>
+ #include <map>
+ #include <string>
+@@ -22,6 +23,9 @@
+ #include "ash/constants/web_app_id_constants.h"
+ #include "ash/webui/file_manager/url_constants.h"
+ #include "base/barrier_callback.h"
++#include "base/command_line.h"
++#include "base/files/file_path.h"
++#include "base/files/file_util.h"
+ #include "base/containers/fixed_flat_map.h"
+ #include "base/containers/fixed_flat_set.h"
+ #include "base/containers/span.h"
+@@ -967,6 +971,76 @@ void FindAllTypesOfTasks(Profile* profile,
+                            std::move(callback), std::move(resulting_tasks));
+ }
+ 
++// Cros: the distro's mimeapps.list is the default-app registry on Linux
++// (~/.config/mimeapps.list, [Default Applications]). In local-account
++// sessions, when Files has no Chromium-side default for a type, the
++// mimeapps default wins for XDG desktop apps. Search order follows the
++// XDG MIME spec: $XDG_CONFIG_HOME, $XDG_CONFIG_DIRS, then the system
++// applications directory. Returns the desktop file id or "".
++std::string CrosMimeAppsDefaultDesktopId(const std::string& mime_type) {
++  std::vector<base::FilePath> candidates;
++  if (const char* config_home = std::getenv("XDG_CONFIG_HOME")) {
++    candidates.push_back(base::FilePath(config_home)
++                             .AppendASCII("mimeapps.list"));
++  } else if (const char* home = std::getenv("HOME")) {
++    candidates.push_back(base::FilePath(home)
++                             .AppendASCII(".config")
++                             .AppendASCII("mimeapps.list"));
++  }
++  const char* config_dirs = std::getenv("XDG_CONFIG_DIRS");
++  const std::string dirs = (config_dirs && *config_dirs) ? config_dirs : "/etc/xdg";
++  for (const auto& dir : base::SplitString(dirs, ":", base::TRIM_WHITESPACE,
++                                           base::SPLIT_WANT_NONEMPTY)) {
++    candidates.push_back(
++        base::FilePath(dir).AppendASCII("mimeapps.list"));
++  }
++  candidates.push_back(
++      base::FilePath("/usr/share/applications/mimeapps.list"));
++
++  const std::string wildcard_key =
++      mime_type.substr(0, mime_type.find('/') + 1) + "*";
++  for (const auto& path : candidates) {
++    std::string contents;
++    if (!base::ReadFileToString(path, &contents)) {
++      continue;
++    }
++    bool in_default_applications = false;
++    std::string wildcard_value;
++    for (auto line : base::SplitString(contents, "\n", base::KEEP_WHITESPACE,
++                                       base::SPLIT_WANT_ALL)) {
++      base::TrimWhitespaceASCII(line, base::TRIM_ALL, &line);
++      if (line.starts_with("[")) {
++        in_default_applications = (line == "[Default Applications]");
++        continue;
++      }
++      if (!in_default_applications) {
++        continue;
++      }
++      const size_t eq = line.find('=');
++      if (eq == std::string::npos) {
++        continue;
++      }
++      const std::string key = line.substr(0, eq);
++      const auto ids = base::SplitString(line.substr(eq + 1), ";",
++                                         base::TRIM_WHITESPACE,
++                                         base::SPLIT_WANT_NONEMPTY);
++      if (ids.empty()) {
++        continue;
++      }
++      if (key == mime_type) {
++        return ids.front();
++      }
++      if (key == wildcard_key && wildcard_value.empty()) {
++        wildcard_value = ids.front();
++      }
++    }
++    if (!wildcard_value.empty()) {
++      return wildcard_value;
++    }
++  }
++  return "";
++}
++
+ void ChooseAndSetDefaultTask(Profile* profile,
+                              const std::vector<extensions::EntryInfo>& entries,
+                              ResultingTasks* resulting_tasks) {
+@@ -1038,6 +1112,34 @@ void ChooseAndSetDefaultTask(Profile* profile,
+     }
+   }
+ 
++  // Cros: no Chromium-side default — honor the distro's mimeapps.list
++  // default for XDG desktop apps in local-account sessions. The activity
++  // literal must match the XDG publisher's intent filter ("xdg-view").
++  {
++    constexpr char kCrosLocalAccountsSwitch[] =
++        "cros-enable-local-accounts";
++    if (base::CommandLine::ForCurrentProcess()->HasSwitch(
++            kCrosLocalAccountsSwitch) &&
++        !entries.empty()) {
++      std::string desktop_id =
++          CrosMimeAppsDefaultDesktopId(entries[0].mime_type);
++      if (base::EndsWith(desktop_id, ".desktop")) {
++        desktop_id = desktop_id.substr(0, desktop_id.size() - 8);
++      }
++      if (!desktop_id.empty()) {
++        const std::string want_app_id = "xdg:" + desktop_id;
++        for (FullTaskDescriptor& task : tasks) {
++          if (task.task_descriptor.app_id == want_app_id &&
++              task.task_descriptor.task_type == TASK_TYPE_CROSTINI_APP &&
++              task.task_descriptor.action_id == "xdg-view") {
++            task.is_default = true;
++            return;
++          }
++        }
++      }
++    }
++  }
++
+   // No default task. If the "Open in Docs/Sheets/Slides through Drive" workflow
+   // is available for Office files, set as default.
+   for (FullTaskDescriptor& task : tasks) {

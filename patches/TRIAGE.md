@@ -473,3 +473,17 @@ ser a UI stock do Chromium 160 com as melhorias `aurade/0039`–`0075`
 visíveis; volumes locais (`aurade/0013`, `cros/0022`, `cros/0029`)
 intactos. Os arquivos dos patches saíram do repo (histórico git
 preserva); as linhas completas seguem em `Labs/aurade/patches/`.
+Feito no L6b (item 1): `cros/0035` (novo): as strings do toast de
+desfazer rename (`aurade/0069`) existiam no .grdp mas nunca foram
+exportadas via `SET_STRING` — o primeiro rename na UI stock morria num
+diálogo de asserção "Could not find value for CROS_RENAME_UNDO_TOAST".
+`cros/0036` (novo): "Abrir com" na stock via AppService — o publisher
+XDG publica intent filters do `MimeType=` das .desktop e implementa
+`LaunchAppWithIntent` (substituições %f/%u/%i/%c/%k do Exec, ambiente
+do `cros/0031`); `app_service_file_tasks` aceita `kRemote` com prefixo
+`xdg:` como tarefa Crostini; sem default do Chromium, `file_tasks`
+honra o default do `mimeapps.list` da distro. `cros/0038` (novo):
+volumes locais marcados non-watchable nas contas locais — o watcher
+de diretório nunca entrega eventos para esses mounts sobrepostos e a
+lista ficava stale após colar/excluir; assim o DirectoryModel rescana
+ao fim das IO tasks.

@@ -1,0 +1,46 @@
+diff --git a/chrome/browser/ash/file_manager/volume.cc b/chrome/browser/ash/file_manager/volume.cc
+index 64e0c54b60..7677a9668f 100644
+--- a/chrome/browser/ash/file_manager/volume.cc
++++ b/chrome/browser/ash/file_manager/volume.cc
+@@ -7,6 +7,7 @@
+ #include <string_view>
+ 
+ #include "ash/constants/ash_features.h"
++#include "base/command_line.h"
+ #include "base/strings/strcat.h"
+ #include "chrome/browser/ash/arc/fileapi/arc_documents_provider_util.h"
+ #include "chrome/browser/ash/arc/fileapi/arc_media_view_util.h"
+@@ -149,7 +150,19 @@ std::unique_ptr<Volume> Volume::CreateForDownloads(
+   volume->mount_path_ = std::move(downloads_path);
+   volume->volume_id_ = GenerateVolumeId(*volume);
+   volume->volume_label_ = GetStringUTF8(IDS_FILE_BROWSER_MY_FILES_ROOT_LABEL);
+-  volume->watchable_ = true;
++  // Cros local accounts: the browser-side directory watcher never delivers
++  // events for these local mounts (overlapping local-root registrations),
++  // so the file list went stale after paste/trash until navigation.
++  // Marking the volume non-watchable makes DirectoryModel rescan after
++  // finished IO tasks instead, which is how the stock UI stays correct
++  // for its own operations. External changes still appear on navigation.
++  {
++    constexpr char kCrosLocalAccountsSwitch[] =
++        "cros-enable-local-accounts";
++    volume->watchable_ =
++        !base::CommandLine::ForCurrentProcess()->HasSwitch(
++            kCrosLocalAccountsSwitch);
++  }
+   volume->is_read_only_ = read_only;
+ 
+   if (!optional_fusebox_path.empty()) {
+@@ -431,7 +444,11 @@ std::unique_ptr<Volume> Volume::CreateForLocalRoot(base::FilePath mount_path,
+   volume->mount_path_ = std::move(mount_path);
+   volume->volume_id_ = GenerateVolumeId(*volume);
+   volume->volume_label_ = std::move(label);
+-  volume->watchable_ = true;
++  // Cros: local-root volumes are only registered in local-account
++  // sessions, where the directory watcher delivers no events (see
++  // CreateForDownloads). Non-watchable makes the stock file list rescan
++  // after finished IO tasks instead of going stale.
++  volume->watchable_ = false;
+   volume->hidden_ = false;
+   return volume;
+ }
