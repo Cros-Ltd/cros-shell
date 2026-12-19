@@ -138,7 +138,7 @@ index e9778b6e0f..824d509ef5 100644
  // Resolves a desktop file's Icon value to a readable image file.
  //
  // An absolute path is used as is. A themed name is looked up where real
-@@ -347,6 +454,18 @@ void XdgDesktopAppPublisher::Rescan() {
+@@ -347,6 +454,19 @@ void XdgDesktopAppPublisher::Rescan() {
      // apps are exactly what both must list.
      app->show_in_launcher = true;
      app->show_in_search = true;
@@ -150,9 +150,10 @@ index e9778b6e0f..824d509ef5 100644
 +      app->handles_intents = true;
 +      const bool include_directories =
 +          std::ranges::contains(file.mime_types, "inode/directory");
-+      app->intent_filters = apps::IntentFilters{apps_util::CreateFileFilter(
++      app->intent_filters = apps::IntentFilters{};
++      app->intent_filters.push_back(apps_util::CreateFileFilter(
 +          {apps_util::kIntentActionView}, file.mime_types,
-+          /*file_extensions=*/{}, kXdgIntentActivity, include_directories)};
++          /*file_extensions=*/{}, kXdgIntentActivity, include_directories));
 +    }
      // Without an icon_key the app-list icon loader never asks the
      // publisher for artwork (OnAppUpdate gates on IconKeyChanged).
