@@ -1,2 +1,4 @@
 # Manifestos: SERIES lista faixas por origem (nomes mandados pelo plano).
 patches/SERIES*
+patches/cros/0035-files-rename-undo-toast-strings.patch
+patches/cros/0037-xdg-shelf-window-matching.patch
