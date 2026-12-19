@@ -351,3 +351,10 @@ o `CrasAudioClientImpl` contra um CRAS inexistente e o slider/volume
 somem. Posição em SERIES: fim (após `aurade/0023`, único toque prévio
 no arquivo). Par séance: `cros-session` garante o stack PipeWire
 (`cros-audio ensure`) antes do Ash.
+Feito: `cros/0021` (novo, sem original): Terminal sem NO_NEW_PRIVS nas
+contas locais — `ProcessProxy::LaunchProcess` permite novos
+privilégios com `--cros-enable-local-accounts` (o check
+`!IsRunningOnChromeOS()` nunca dispara: runtime forçado true pelo
+NEO 0014). Sem isso `sudo` no Cros Terminal falha com "no new
+privileges flag is set". Posição em SERIES: fim (após `aurade/0012`,
+único toque prévio no arquivo).

@@ -1,0 +1,17 @@
+diff --git a/chromeos/process_proxy/process_proxy.cc b/chromeos/process_proxy/process_proxy.cc
+index c4e47dff3b..b19f3ed168 100644
+--- a/chromeos/process_proxy/process_proxy.cc
++++ b/chromeos/process_proxy/process_proxy.cc
+@@ -254,7 +254,12 @@ bool ProcessProxy::LaunchProcess(const base::CommandLine& cmdline,
+   // Cros compatibility: on a generic Linux host, the Terminal SWA launches a
+   // real local shell rather than ChromeOS crosh/vsh. That shell must inherit
+   // normal Linux privilege semantics so sudo/pkexec can work.
++  // SysInfo::IsRunningOnChromeOS() is forced true in this build, so the
++  // local-accounts session switch carries the same meaning here.
++  constexpr char kCrosLocalAccountsSwitch[] = "cros-enable-local-accounts";
+   options.allow_new_privs = !base::SysInfo::IsRunningOnChromeOS() ||
++                            base::CommandLine::ForCurrentProcess()->HasSwitch(
++                                kCrosLocalAccountsSwitch) ||
+                             base::CommandLine::ForCurrentProcess()->HasSwitch(
+                                 chromeos::switches::kSystemInDevMode);
+   options.ctrl_terminal_fd = slave_fd;
