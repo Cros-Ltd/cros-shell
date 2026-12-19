@@ -151,3 +151,4 @@ cros/0022-files-myfiles-home-downloads-xdg.patch
 cros/0023-evdev-mouse-wheel-scroll.patch
 cros/0025-accelerators-overview-top-row.patch
 cros/0026-hide-store-browser-xdg-open.patch
+cros/0027-local-account-display-name.patch

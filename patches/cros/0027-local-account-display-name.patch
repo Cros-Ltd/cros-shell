@@ -1,0 +1,51 @@
+diff --git a/components/user_manager/user_manager_impl.cc b/components/user_manager/user_manager_impl.cc
+index 3a9dc76674..d028b37940 100644
+--- a/components/user_manager/user_manager_impl.cc
++++ b/components/user_manager/user_manager_impl.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "components/user_manager/user_manager_impl.h"
+ 
++#include <pwd.h>
+ #include <stddef.h>
+ 
+ #include <algorithm>
+@@ -74,6 +75,28 @@ bool IsAuraLocalAccount(const AccountId& account_id) {
+                           kAuraLocalGaiaIdPrefix, base::CompareCase::SENSITIVE);
+ }
+ 
++// Display name for a Cros local account: the Linux user's GECOS full name
++// (first comma field), falling back to the login when GECOS is empty or
++// the user is unknown. The internal USER@local.cros id is never shown.
++std::u16string GetCrosLocalDisplayName(const AccountId& account_id) {
++  const std::string email = account_id.GetUserEmail();
++  const std::string login = email.substr(0, email.find('@'));
++  struct passwd pwd;
++  struct passwd* result = nullptr;
++  char buffer[4096];
++  std::string full;
++  if (!login.empty() &&
++      getpwnam_r(login.c_str(), &pwd, buffer, sizeof(buffer), &result) == 0 &&
++      result != nullptr && pwd.pw_gecos != nullptr) {
++    full = std::string(pwd.pw_gecos).substr(0, std::string(pwd.pw_gecos).find(','));
++    base::TrimWhitespaceASCII(full, base::TRIM_TRAILING, &full);
++  }
++  if (full.empty()) {
++    full = login;
++  }
++  return base::UTF8ToUTF16(full);
++}
++
+ // This reads integer value from kUserType Local State preference and
+ // interprets it as UserType. It is used in initial users load.
+ UserType GetStoredUserType(const base::DictValue& prefs_user_types,
+@@ -1447,6 +1470,9 @@ void UserManagerImpl::EnsureUsersLoaded() {
+         prefs_display_names.FindString(account_id.GetUserEmail());
+     if (display_name) {
+       user->set_display_name(base::UTF8ToUTF16(*display_name));
++    } else if (IsAuraLocalAccount(account_id)) {
++      // In-memory only, so a later GECOS change shows up on next login.
++      user->set_display_name(GetCrosLocalDisplayName(account_id));
+     }
+ 
+     const std::string* given_name =

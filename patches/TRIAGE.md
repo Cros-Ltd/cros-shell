@@ -394,3 +394,10 @@ motor. Settings da Play Store já era gated por IsArcAllowed.
 Posição em SERIES: fim (após `aurade/0136`, único toque prévio).
 Par séance: `cros-open-url` roteia http(s) via xdg-open; o
 cros-browser.desktop sai do cros-session.
+Feito: `cros/0027` (novo, sem original): nome de exibição das contas
+locais — `EnsureUsersLoaded` preenche `display_name` com o GECOS
+(primeiro campo, fallback login) quando não há nome persistido; o
+id interno USER@local.cros segue intacto. Cobre login/lock/quick
+settings/Settings (todos leem `User::GetDisplayName`); in-memory,
+então GECOS novo aparece no próximo login. Posição em SERIES: fim
+(após `aurade/0001`, único toque prévio).
