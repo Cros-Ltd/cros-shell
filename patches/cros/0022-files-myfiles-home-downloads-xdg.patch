@@ -1,0 +1,77 @@
+diff --git a/chrome/browser/ash/file_manager/path_util.cc b/chrome/browser/ash/file_manager/path_util.cc
+index 45894e2dac..02cb400326 100644
+--- a/chrome/browser/ash/file_manager/path_util.cc
++++ b/chrome/browser/ash/file_manager/path_util.cc
+@@ -174,9 +174,10 @@ bool ShouldMountPrimaryUserDownloads(const user_manager::User* user) {
+ }
+ 
+ bool IsCrosLocalAccountMode() {
+-  return !base::SysInfo::IsRunningOnChromeOS() &&
+-         base::CommandLine::ForCurrentProcess()->HasSwitch(
+-             kCrosLocalAccountsSwitch);
++  // Note: no !IsRunningOnChromeOS() check. The runtime is forced true in
++  // this build, so the session switch alone selects local-account mode.
++  return base::CommandLine::ForCurrentProcess()->HasSwitch(
++      kCrosLocalAccountsSwitch);
+ }
+ 
+ // Returns the User associated with the `profile`. Returns nullptr if not
+@@ -366,6 +367,21 @@ std::optional<FilePath> GetOverriddenDownloadsFolder(
+     return path.AppendASCII(kFolderNameDownloads);
+   }
+ 
++  // Cros local accounts download to the real XDG download dir. (This mirrors
++  // GetDefaultDownloadDirectoryForLinuxChromeOS, which CHECKs
++  // !IsRunningOnChromeOS and so cannot be called in this build.)
++  if (IsCrosLocalAccountMode()) {
++    FilePath downloads =
++        base::nix::GetXDGUserDirectory("DOWNLOAD", kFolderNameDownloads);
++    const FilePath home = base::PathService::CheckedGet(base::DIR_HOME);
++    const FilePath desktop =
++        base::PathService::CheckedGet(base::DIR_USER_DESKTOP);
++    if (downloads == home || downloads == desktop) {
++      downloads = home.AppendASCII(kFolderNameDownloads);
++    }
++    return downloads;
++  }
++
+   // Return $HOME/Downloads as Download folder.
+   if (ShouldMountPrimaryUserDownloads(user)) {
+     return GetDefaultDownloadDirectoryForLinuxChromeOS();
+diff --git a/chrome/browser/ui/ash/capture_mode/chrome_capture_mode_delegate.cc b/chrome/browser/ui/ash/capture_mode/chrome_capture_mode_delegate.cc
+index 6754c3fad6..c8021fc4dc 100644
+--- a/chrome/browser/ui/ash/capture_mode/chrome_capture_mode_delegate.cc
++++ b/chrome/browser/ui/ash/capture_mode/chrome_capture_mode_delegate.cc
+@@ -23,6 +23,7 @@
+ #include "base/cancelable_callback.h"
+ #include "base/check.h"
+ #include "base/check_deref.h"
++#include "base/command_line.h"
+ #include "base/files/file_path.h"
+ #include "base/files/file_util.h"
+ #include "base/functional/bind.h"
+@@ -32,6 +33,7 @@
+ #include "base/json/json_reader.h"
+ #include "base/memory/raw_ref.h"
+ #include "base/memory/scoped_refptr.h"
++#include "base/nix/xdg_util.h"
+ #include "base/sequence_checker.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/string_util.h"
+@@ -446,6 +448,16 @@ base::FilePath ChromeCaptureModeDelegate::GetUserDefaultDownloadsFolder()
+     return base::FilePath();
+   }
+ 
++  // Cros local accounts save captures where a Linux user looks for them:
++  // XDG_PICTURES_DIR/Screenshots instead of Downloads. (The session
++  // pre-creates the folder; the user's own capture-folder choice in
++  // capture settings still wins over this default.)
++  constexpr char kCrosLocalAccountsSwitch[] = "cros-enable-local-accounts";
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
++          kCrosLocalAccountsSwitch)) {
++    return base::nix::GetXDGUserDirectory("PICTURES", "Pictures")
++        .AppendASCII("Screenshots");
++  }
+   DownloadPrefs* download_prefs =
+       DownloadPrefs::FromBrowserContext(ProfileManager::GetActiveUserProfile());
+   // We use the default downloads directory instead of the one that can be

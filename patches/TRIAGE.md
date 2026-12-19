@@ -358,3 +358,13 @@ privilégios com `--cros-enable-local-accounts` (o check
 NEO 0014). Sem isso `sudo` no Cros Terminal falha com "no new
 privileges flag is set". Posição em SERIES: fim (após `aurade/0012`,
 único toque prévio no arquivo).
+Feito: `cros/0022` (novo, sem original): Files nas pastas reais —
+`IsCrosLocalAccountMode` passa a depender só do
+`--cros-enable-local-accounts` (o check `!IsRunningOnChromeOS()`
+nunca dispara: runtime forçado true pelo NEO 0014), o que ativa o
+"My files" = $HOME já existente; `GetOverriddenDownloadsFolder`
+ganha o ramo local-account para o XDG_DOWNLOAD_DIR (espelha
+`GetDefaultDownloadDirectoryForLinuxChromeOS`, cujo CHECK impede
+chamá-lo); capturas de tela vão para XDG_PICTURES_DIR/Screenshots
+(`ChromeCaptureModeDelegate`, pré-criado pela sessão). Posição em
+SERIES: fim (após `aurade/0001`/`0013`, toques prévios no path_util).
