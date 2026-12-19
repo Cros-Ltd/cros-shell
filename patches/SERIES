@@ -145,3 +145,4 @@ aurade/0138-release-builds-log-dump-will-be-checks.patch
 aurade/0141-an-account-without-a-given-name-keeps-its-title.patch
 aurade/0154-files-rows-can-be-dragged-to-other-windows.patch
 aurade/0159-system-disks-are-not-new-drives-in-files.patch
+cros/0020-audio-pipewire-default-linux.patch

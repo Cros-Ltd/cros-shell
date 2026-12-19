@@ -1,0 +1,30 @@
+diff --git a/chromeos/ash/components/dbus/audio/cras_audio_client.cc b/chromeos/ash/components/dbus/audio/cras_audio_client.cc
+index 83cba9a7cb..8b632c8de6 100644
+--- a/chromeos/ash/components/dbus/audio/cras_audio_client.cc
++++ b/chromeos/ash/components/dbus/audio/cras_audio_client.cc
+@@ -9,6 +9,7 @@
+ #include <utility>
+ 
+ #include "ash/constants/ash_switches.h"
++#include "base/command_line.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
+ #include "base/logging.h"
+@@ -1701,6 +1702,17 @@ CrasAudioClient::~CrasAudioClient() {
+ // static
+ void CrasAudioClient::Initialize(dbus::Bus* bus) {
+   DCHECK(bus);
++  // Cros local accounts run on generic Linux with no CRAS daemon: prefer the
++  // native PipeWire-backed client so volume and devices actually work.
++  // SysInfo::IsRunningOnChromeOS() is forced true in this build, so the
++  // runtime check inside InitializeFake cannot select it; the session
++  // switch (always passed by cros-shell for local accounts) can.
++  constexpr char kCrosLocalAccountsSwitch[] = "cros-enable-local-accounts";
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
++          kCrosLocalAccountsSwitch) &&
++      PipeWireCrasAudioClient::Initialize()) {
++    return;
++  }
+   if (ash::switches::UseFakeCrasAudioClientForDBus()) {
+     LOG(WARNING) << "Using FakeCrasAudioClient due to switch: "
+                  << ash::switches::kUseFakeCrasAudioClientForDBus;

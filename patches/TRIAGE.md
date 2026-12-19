@@ -340,3 +340,14 @@ Falta escrever (originais AuraDE entre parênteses):
 
 
 
+## Bluebird pilot round 2 (device: Chromebook Bluebird, Void glibc+runit)
+
+Feito: `cros/0020` (novo, sem original): áudio PipeWire por padrão nas
+contas locais — `CrasAudioClient::Initialize` prefere
+`PipeWireCrasAudioClient` quando `--cros-enable-local-accounts` está
+presente (o check `!IsRunningOnChromeOS()` do `InitializeFake` nunca
+dispara: o runtime é forçado true pelo NEO 0014). Sem isso o Ash usa
+o `CrasAudioClientImpl` contra um CRAS inexistente e o slider/volume
+somem. Posição em SERIES: fim (após `aurade/0023`, único toque prévio
+no arquivo). Par séance: `cros-session` garante o stack PipeWire
+(`cros-audio ensure`) antes do Ash.
