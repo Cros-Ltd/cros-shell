@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc b/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc
-index e9778b6e0f..824d509ef5 100644
+index e9778b6e0f..3a586d357d 100644
 --- a/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc
 +++ b/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc
-@@ -24,14 +24,24 @@
+@@ -24,14 +24,25 @@
  #include "base/process/launch.h"
  #include "base/process/process.h"
  #include "base/strings/string_split.h"
@@ -13,6 +13,7 @@ index e9778b6e0f..824d509ef5 100644
 +#include "chrome/browser/apps/app_service/intent_util.h"
 +#include "chrome/browser/ash/file_manager/fileapi_util.h"
 +#include "chrome/browser/ash/file_manager/path_util.h"
++#include "chrome/browser/profiles/profile.h"
  #include "components/app_constants/constants.h"
  #include "components/exo/shell_surface_util.h"
  #include "components/services/app_service/public/cpp/app_launch_util.h"
@@ -27,7 +28,7 @@ index e9778b6e0f..824d509ef5 100644
  #include "ui/gfx/image/image.h"
  
  namespace chrome {
-@@ -39,6 +49,11 @@ namespace {
+@@ -39,6 +50,11 @@ namespace {
  
  constexpr char kXdgAppIdPrefix[] = "xdg:";
  
@@ -39,7 +40,7 @@ index e9778b6e0f..824d509ef5 100644
  // Parses a simple "Key=Value" desktop file; malformed lines are skipped.
  std::map<std::string, std::string> ParseDesktopFileLines(
      const base::FilePath& path) {
-@@ -147,6 +162,98 @@ std::set<std::string> ParseCategories(const std::string& raw) {
+@@ -147,6 +163,98 @@ std::set<std::string> ParseCategories(const std::string& raw) {
    return categories;
  }
  
@@ -138,7 +139,7 @@ index e9778b6e0f..824d509ef5 100644
  // Resolves a desktop file's Icon value to a readable image file.
  //
  // An absolute path is used as is. A themed name is looked up where real
-@@ -347,6 +454,19 @@ void XdgDesktopAppPublisher::Rescan() {
+@@ -347,6 +455,20 @@ void XdgDesktopAppPublisher::Rescan() {
      // apps are exactly what both must list.
      app->show_in_launcher = true;
      app->show_in_search = true;
@@ -150,15 +151,16 @@ index e9778b6e0f..824d509ef5 100644
 +      app->handles_intents = true;
 +      const bool include_directories =
 +          std::ranges::contains(file.mime_types, "inode/directory");
-+      app->intent_filters = apps::IntentFilters{};
-+      app->intent_filters.push_back(apps_util::CreateFileFilter(
++      apps::IntentFilters filters;
++      filters.push_back(apps_util::CreateFileFilter(
 +          {apps_util::kIntentActionView}, file.mime_types,
 +          /*file_extensions=*/{}, kXdgIntentActivity, include_directories));
++      app->intent_filters = std::move(filters);
 +    }
      // Without an icon_key the app-list icon loader never asks the
      // publisher for artwork (OnAppUpdate gates on IconKeyChanged).
      app->icon_key = apps::IconKey(apps::IconEffects::kNone);
-@@ -375,6 +494,8 @@ bool XdgDesktopAppPublisher::ParseDesktopFile(const base::FilePath& path,
+@@ -375,6 +497,8 @@ bool XdgDesktopAppPublisher::ParseDesktopFile(const base::FilePath& path,
    file->exec = get_val("Exec");
    file->icon = get_val("Icon");
    file->categories = ParseCategories(get_val("Categories"));
@@ -167,7 +169,7 @@ index e9778b6e0f..824d509ef5 100644
    return true;
  }
  
-@@ -468,4 +589,64 @@ void XdgDesktopAppPublisher::LaunchAppWithParams(
+@@ -468,4 +592,64 @@ void XdgDesktopAppPublisher::LaunchAppWithParams(
           /*window_info=*/nullptr);
  }
  
