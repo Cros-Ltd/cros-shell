@@ -1,0 +1,16 @@
+diff --git a/ash/public/cpp/accelerators.h b/ash/public/cpp/accelerators.h
+index 0fe51cf061..15275dc8c3 100644
+--- a/ash/public/cpp/accelerators.h
++++ b/ash/public/cpp/accelerators.h
+@@ -85,6 +85,11 @@ ASH_PUBLIC_EXPORT inline constexpr auto kAcceleratorData = std::to_array<
+     {true, ui::VKEY_ZOOM, ui::EF_ALT_DOWN,
+      AcceleratorAction::kSwapPrimaryDisplay},
+     // Cycle windows button.
++    // Cros: the bare Overview top-row key toggles overview again (a
++    // Chromebook keyboard sends MEDIA_LAUNCH_APP1 for it); the desktop
++    // Super bindings above are unaffected.
++    {true, ui::VKEY_MEDIA_LAUNCH_APP1, ui::EF_NONE,
++     AcceleratorAction::kToggleOverview},
+     {true, ui::VKEY_MEDIA_LAUNCH_APP1, ui::EF_CONTROL_DOWN,
+      AcceleratorAction::kTakeScreenshot},
+     {true, ui::VKEY_MEDIA_LAUNCH_APP1, ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN,

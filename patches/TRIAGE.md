@@ -375,3 +375,10 @@ variantes HI_RES em `DispatchMouseWheelEvent` (53px/notch,
 120 ticks/notch; horizontal negado como libinput/Wayland). Sem isso
 o ponteiro move mas a roda não rola. Posição em SERIES: fim (nenhum
 toque prévio nos arquivos).
+Feito: `cros/0025` (novo, sem original): a tecla Overview do top-row
+volta a alternar o overview — religa `VKEY_MEDIA_LAUNCH_APP1` +
+`EF_NONE` a `kToggleOverview` (o `aurade/0006` removeu o binding ao
+dar Super ao overview no desktop; num Chromebook a tecla física
+manda MEDIA_LAUNCH_APP1). Back/refresh/fullscreen/brightness/volume
+já estavam ligados; Search chega como BROWSER_SEARCH pelo rewriter.
+Posição em SERIES: fim (após `aurade/0006`, único toque prévio).
