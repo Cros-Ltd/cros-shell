@@ -26,3 +26,10 @@ use_official_google_api_keys = false
 rtc_use_pipewire = true
 rtc_link_pipewire = true
 ozone_platform_wayland = true
+# GBM do Mesa do sistema, não o minigbm bundled: com target_os="chromeos" o
+# is_linux é falso e third_party/minigbm/BUILD.gn cai no default
+# use_system_minigbm = is_linux && !is_castos → bundled SEM backend de driver
+# (use_intel_minigbm etc. todos falsos) → GPU process loope crashando em
+# "Couldn't create Gbm Device". DE Linux genérico usa o GBM do sistema
+# (Intel, AMD, nouveau, virtio).
+use_system_minigbm = true

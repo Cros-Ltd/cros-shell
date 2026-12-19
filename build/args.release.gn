@@ -37,3 +37,11 @@ ozone_platform_wayland = true
 use_sysroot = true
 use_libseat = true
 use_system_libffi = false
+# GBM do Mesa do sistema, não o minigbm bundled: com target_os="chromeos" o
+# is_linux é falso e third_party/minigbm/BUILD.gn cai no default
+# use_system_minigbm = is_linux && !is_castos → bundled SEM backend de driver
+# (use_intel_minigbm etc. todos falsos) → GPU process loope crashando em
+# "Couldn't create Gbm Device". DE Linux genérico usa o GBM do sistema
+# (Intel, AMD, nouveau, virtio). gbm.h/libgbm.so/gbm.pc já vêm no sysroot
+# bullseye (Mesa 20.3.5), sem injeção extra.
+use_system_minigbm = true
