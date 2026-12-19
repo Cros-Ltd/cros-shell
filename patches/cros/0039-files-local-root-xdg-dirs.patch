@@ -1,0 +1,76 @@
+diff --git a/chrome/browser/ash/file_manager/volume_manager.cc b/chrome/browser/ash/file_manager/volume_manager.cc
+index 703a8962b6..63741138a8 100644
+--- a/chrome/browser/ash/file_manager/volume_manager.cc
++++ b/chrome/browser/ash/file_manager/volume_manager.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/ash/file_manager/volume_manager.h"
+ 
++#include <cstdlib>
+ #include <optional>
+ #include <string_view>
+ 
+@@ -17,6 +18,7 @@
+ #include "base/feature_list.h"
+ #include "base/files/file_path.h"
+ #include "base/files/file_util.h"
++#include "base/nix/xdg_util.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/metrics/histogram_macros.h"
+ #include "base/pickle.h"
+@@ -1738,12 +1740,49 @@ void VolumeManager::RegisterCrosLocalRootVolumes() {
+   const base::FilePath home = base::GetHomeDir();
+   if (!home.empty()) {
+     RegisterLocalRootVolume(u"Home", home.value());
+-    RegisterLocalRootVolume(u"Desktop", home.AppendASCII("Desktop").value());
+-    RegisterLocalRootVolume(u"Documents", home.AppendASCII("Documents").value());
+-    RegisterLocalRootVolume(u"Downloads", home.AppendASCII("Downloads").value());
+-    RegisterLocalRootVolume(u"Music", home.AppendASCII("Music").value());
+-    RegisterLocalRootVolume(u"Pictures", home.AppendASCII("Pictures").value());
+-    RegisterLocalRootVolume(u"Videos", home.AppendASCII("Videos").value());
++    // Cros: register the resolved XDG user dirs, not hardcoded English
++    // names. Registering $HOME/Desktop (etc.) as a mount makes the local
++    // filesystem backend create that directory at startup when missing,
++    // resurrecting folders the session deliberately does not create
++    // (localized setups keep their XDG names; a missing user-dirs entry
++    // registers nothing). Mirrors cros-shell's user-dirs resolution.
++    struct XdgDir {
++      const char* key;
++      const char* fallback;
++      const char* label;
++    };
++    constexpr XdgDir kXdgDirs[] = {
++        {"DESKTOP", "Desktop", "Desktop"},
++        {"DOCUMENTS", "Documents", "Documents"},
++        {"DOWNLOAD", "Downloads", "Downloads"},
++        {"MUSIC", "Music", "Music"},
++        {"PICTURES", "Pictures", "Pictures"},
++        {"VIDEOS", "Videos", "Videos"},
++    };
++    // Whether user-dirs.dirs names XDG_<key>_DIR at all: distinguishes a
++    // real "$HOME/Downloads" from the English fallback in
++    // GetXDGUserDirectory. Read on this thread is fine at mount time.
++    const char* config_home_env = std::getenv("XDG_CONFIG_HOME");
++    base::FilePath user_dirs_file =
++        config_home_env
++            ? base::FilePath(config_home_env)
++            : home.AppendASCII(".config");
++    user_dirs_file = user_dirs_file.AppendASCII("user-dirs.dirs");
++    std::string user_dirs_contents;
++    base::ReadFileToString(user_dirs_file, &user_dirs_contents);
++    for (const auto& dir : kXdgDirs) {
++      const base::FilePath resolved =
++          base::nix::GetXDGUserDirectory(dir.key, dir.fallback);
++      const std::string key_prefix =
++          std::string("XDG_") + dir.key + "_DIR=";
++      const bool named_in_user_dirs =
++          user_dirs_contents.find(key_prefix) != std::string::npos;
++      if (!named_in_user_dirs || resolved == home) {
++        continue;
++      }
++      RegisterLocalRootVolume(base::ASCIIToUTF16(dir.label),
++                              resolved.value());
++    }
+   }
+ 
+   RegisterLocalRootVolume(u"Filesystem Root", "/");

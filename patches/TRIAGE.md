@@ -494,3 +494,10 @@ case-insensitive, com fallback no último componente do app_id
 reverse-DNS; usado tanto no `OnWindowVisibilityChanged` quanto no
 `GetShelfAppId` do tracker (instância e item concordam). Conceito do
 matching do AuraDE Labs `0021` adaptado aos ids do exo.
+Feito no L6b (item 3, lado shell): `cros/0039` (novo):
+`RegisterCrosLocalRootVolumes` registrava pastas inglesas fixas
+($HOME/Desktop etc.) — o backend local criava esses diretórios na
+subida, ressuscitando o que a sessão limpou. Agora registra os
+diretórios XDG resolvidos do user-dirs.dirs (nomes localizados,
+caminhos absolutos fora do $HOME) e nada quando a chave não está no
+arquivo.
