@@ -1,0 +1,40 @@
+diff --git a/chrome/browser/ash/file_manager/path_util.cc b/chrome/browser/ash/file_manager/path_util.cc
+index 02cb400326..ac00eaf42f 100644
+--- a/chrome/browser/ash/file_manager/path_util.cc
++++ b/chrome/browser/ash/file_manager/path_util.cc
+@@ -360,16 +360,13 @@ std::optional<FilePath> GetOverriddenMyFilesFolder(
+ // `user` may be nullptr, if the Profile is not associated with any user.
+ std::optional<FilePath> GetOverriddenDownloadsFolder(
+     const user_manager::User* user) {
+-  // Check if FilesApp has a registered path already.  This happens for tests.
+-  FilePath path;
+-  if (storage::ExternalMountPoints::GetSystemInstance()->GetRegisteredPath(
+-          GetMountPointName(user, kFolderNameDownloads), &path)) {
+-    return path.AppendASCII(kFolderNameDownloads);
+-  }
+-
+   // Cros local accounts download to the real XDG download dir. (This mirrors
+   // GetDefaultDownloadDirectoryForLinuxChromeOS, which CHECKs
+-  // !IsRunningOnChromeOS and so cannot be called in this build.)
++  // !IsRunningOnChromeOS and so cannot be called in this build.) This must
++  // come first: MountDownloadsVolume registers the MyFiles mount under the
++  // "Downloads" mount-point name, so the registered-path branch below would
++  // otherwise always win and pin Downloads to $HOME/Downloads — recreating
++  // that folder at startup even when user-dirs.dirs points elsewhere.
+   if (IsCrosLocalAccountMode()) {
+     FilePath downloads =
+         base::nix::GetXDGUserDirectory("DOWNLOAD", kFolderNameDownloads);
+@@ -382,6 +379,13 @@ std::optional<FilePath> GetOverriddenDownloadsFolder(
+     return downloads;
+   }
+ 
++  // Check if FilesApp has a registered path already.  This happens for tests.
++  FilePath path;
++  if (storage::ExternalMountPoints::GetSystemInstance()->GetRegisteredPath(
++          GetMountPointName(user, kFolderNameDownloads), &path)) {
++    return path.AppendASCII(kFolderNameDownloads);
++  }
++
+   // Return $HOME/Downloads as Download folder.
+   if (ShouldMountPrimaryUserDownloads(user)) {
+     return GetDefaultDownloadDirectoryForLinuxChromeOS();

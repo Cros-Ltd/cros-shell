@@ -501,3 +501,9 @@ subida, ressuscitando o que a sessão limpou. Agora registra os
 diretórios XDG resolvidos do user-dirs.dirs (nomes localizados,
 caminhos absolutos fora do $HOME) e nada quando a chave não está no
 arquivo.
+Feito no L6b (item 3, lado shell): `cros/0040` (novo): em
+`GetOverriddenDownloadsFolder` o branch XDG do `cros/0022` ficava
+depois do branch de mount registrado — como `MountDownloadsVolume`
+registra o MyFiles sob o nome "Downloads", o branch XDG nunca
+rodava e Downloads era sempre $HOME/Downloads (recriado na subida
+pelo DownloadPrefs). Ordem invertida no modo de contas locais.

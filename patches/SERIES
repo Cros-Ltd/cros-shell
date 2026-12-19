@@ -147,3 +147,4 @@ cros/0036-xdg-open-with-file-tasks.patch
 cros/0037-xdg-shelf-window-matching.patch
 cros/0038-files-local-volumes-unwatchable.patch
 cros/0039-files-local-root-xdg-dirs.patch
+cros/0040-files-downloads-xdg-first.patch
