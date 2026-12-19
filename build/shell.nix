@@ -3,7 +3,7 @@
 # O compilador é o clang pré-compilado do próprio Chromium
 # (tools/clang/scripts/update.py); este env entra só com host tools
 # (python/node/go/bison/...) e as libs de sistema que o build
-# use_sysroot=false consome (libseat via pkg-config, dbus, ...).
+# use_sysroot=false consome (libseat/libinput via pkg-config, dbus, ...).
 { pkgs ? import <nixpkgs> { } }:
 pkgs.mkShell {
   name = "cros-shell-glibc";
@@ -21,6 +21,7 @@ pkgs.mkShell {
     file
     jre_headless # java p/ closure compiler (removido do tarball lite)
     seatd # libseat (+ libseat.pc) p/ use_libseat=true
+    libinput # libinput (+ libinput.pc) p/ use_libinput=true (touchpads)
     dbus
     glib
     libxkbcommon

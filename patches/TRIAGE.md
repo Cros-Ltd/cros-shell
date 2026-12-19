@@ -320,6 +320,13 @@ ctor do `DisplayManager`, e guarda os demais derefs sem
 `GetSeamlessRefreshRates`, `SetColor*/SetPrivacyScreen`); DRM
 inalterado (delegate sempre non-null). Posição em SERIES: logo
 após `cros/0024` (nada depois toca nesses arquivos).
+Feito pós-T4: `cros/0019` (novo, sem original AuraDE):
+`use_libinput=true` compila `libinput_event_converter.h`, cujos
+5 ponteiros crus (`event_`, `device_`, `li_`, `dispatcher_`,
+`cursor_`) o plugin chromium-rawptr reprova; o patch verte
+para `raw_ptr` (estilo de `touch_event_converter_evdev.h`, sem
+mudança de comportamento). Posição em SERIES: logo após
+`cros/0018` (só ele toca nesses arquivos).
 Falta escrever (originais AuraDE entre parênteses):
 - `cros/0033` (AUR 0033): `org.cros.HostBridge.Packages` → NotSupported (stub MVP).
 - `cros/0035` (AUR 0035): paleta/tipo Cros (`font_family_cros_*`).

@@ -33,3 +33,11 @@ ozone_platform_wayland = true
 # "Couldn't create Gbm Device". DE Linux genérico usa o GBM do sistema
 # (Intel, AMD, nouveau, virtio).
 use_system_minigbm = true
+# Touchpads via libinput (freedesktop), não o gestures daemon do ChromeOS:
+# com is_chromeos_device=false o use_evdev_gestures cai p/ false e o evdev
+# stack do Ash fica sem conversor de touchpad (só o fallback
+# EventConverterEvdevImpl, que não entende o protocolo MT) → touchpad morto.
+# use_libinput=true (build/config/chromeos/args.gni) compila o
+# LibInputEventConverter; a sessão passa --enable-features=LibinputHandleTouchpad
+# (bin/cros-shell) p/ EventDeviceInfo::UseLibinput() valer p/ todo touchpad.
+use_libinput = true

@@ -13,6 +13,8 @@
 # target chromeos), rtc pipewire, symbol_level=0, chrome_pgo_phase=0.
 # Cada arg abaixo foi verificado contra declare_args do tree 160.0.8177.0
 # (use_libseat vem do patch cros/0010 em build/config/ozone.gni).
+# use_libinput (build/config/chromeos/args.gni): touchpads via libinput, não
+# o gestures daemon (use_evdev_gestures=false aqui); ver args.common.gn.
 target_os = "chromeos"
 target_cpu = "x64"
 is_debug = false
@@ -45,3 +47,4 @@ use_system_libffi = false
 # (Intel, AMD, nouveau, virtio). gbm.h/libgbm.so/gbm.pc já vêm no sysroot
 # bullseye (Mesa 20.3.5), sem injeção extra.
 use_system_minigbm = true
+use_libinput = true

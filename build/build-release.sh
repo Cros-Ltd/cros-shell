@@ -209,7 +209,7 @@ fi
 # third_party/{cpython3,dawn/tools/golang,jdk}; /nix monta no container e são
 # só ferramentas de build (nada deles linka no binário final). Não mexer.
 
-echo "==> [5/7] sysroot bullseye amd64 + libseat"
+echo "==> [5/7] sysroot bullseye amd64 + libseat + libinput"
 python3 "${srcdir}/build/linux/sysroot_scripts/install-sysroot.py" --arch=amd64
 SYSROOT_DIR="${srcdir}/build/linux/debian_bullseye_amd64-sysroot"
 [ -d "$SYSROOT_DIR" ] || { echo "sysroot ausente após install-sysroot.py" >&2; exit 1; }
@@ -227,6 +227,20 @@ cp "${SYSROOT_DIR}/usr/lib/x86_64-linux-gnu/pkgconfig/libseat.pc" \
    "${SYSROOT_DIR}/usr/lib/pkgconfig/libseat.pc"
 ls "${SYSROOT_DIR}"/usr/lib/x86_64-linux-gnu/libseat.so* \
    "${SYSROOT_DIR}"/usr/lib/pkgconfig/libseat.pc
+# libinput (use_libinput=true): o sysroot bullseye já traz libinput.h,
+# libinput.so.10 e libinput.pc centralizado; só garante a convenção acima
+# num sysroot refeito do zero (cópia idempotente, como o libseat).
+if [ ! -f "${SYSROOT_DIR}/usr/lib/pkgconfig/libinput.pc" ] && \
+   [ -f "${SYSROOT_DIR}/usr/lib/x86_64-linux-gnu/pkgconfig/libinput.pc" ]; then
+  cp "${SYSROOT_DIR}/usr/lib/x86_64-linux-gnu/pkgconfig/libinput.pc" \
+     "${SYSROOT_DIR}/usr/lib/pkgconfig/libinput.pc"
+fi
+[ -f "${SYSROOT_DIR}/usr/include/libinput.h" ] \
+  || { echo "libinput.h ausente no sysroot" >&2; exit 1; }
+[ -f "${SYSROOT_DIR}/usr/lib/pkgconfig/libinput.pc" ] \
+  || { echo "libinput.pc ausente no sysroot" >&2; exit 1; }
+ls "${SYSROOT_DIR}"/usr/lib/x86_64-linux-gnu/libinput.so* \
+   "${SYSROOT_DIR}"/usr/lib/pkgconfig/libinput.pc
 if [ ! -f "${SYSROOT_DIR}/usr/lib/x86_64-linux-gnu/libffi_pic.a" ]; then
   echo "    AVISO: libffi_pic.a ausente no sysroot (link dirá)."
 fi

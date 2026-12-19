@@ -1,0 +1,50 @@
+diff --git a/ui/events/ozone/evdev/libinput_event_converter.h b/ui/events/ozone/evdev/libinput_event_converter.h
+index c030a344c4..2ab13f6a63 100644
+--- a/ui/events/ozone/evdev/libinput_event_converter.h
++++ b/ui/events/ozone/evdev/libinput_event_converter.h
+@@ -10,6 +10,7 @@
+ #include <optional>
+ #include <ostream>
+ 
++#include "base/memory/raw_ptr.h"
+ #include "ui/events/ozone/evdev/event_converter_evdev.h"
+ 
+ namespace ui {
+@@ -38,7 +39,7 @@ class LibInputEventConverter : public EventConverterEvdev {
+     libinput_event_type Type() const;
+ 
+    private:
+-    libinput_event* event_;
++    raw_ptr<libinput_event> event_;
+   };
+ 
+   // This class wraps the libinput_device struct from libinput library.
+@@ -60,7 +61,7 @@ class LibInputEventConverter : public EventConverterEvdev {
+     void SetTapToClickEnabled(const bool enabled) const;
+ 
+     const int device_id_;
+-    libinput_device* device_;
++    raw_ptr<libinput_device> device_;
+   };
+ 
+   // This class wraps the libinput struct from libinput library. Any operations
+@@ -93,7 +94,7 @@ class LibInputEventConverter : public EventConverterEvdev {
+     static constexpr libinput_interface interface_ = {OpenRestricted,
+                                                       CloseRestricted};
+ 
+-    libinput* li_;
++    raw_ptr<libinput> li_;
+   };
+ 
+   static std::unique_ptr<LibInputEventConverter> Create(
+@@ -134,8 +135,8 @@ class LibInputEventConverter : public EventConverterEvdev {
+   void HandlePointerAxis(const LibInputEvent& evt);
+   base::TimeTicks Timestamp(const LibInputEvent& evt);
+ 
+-  DeviceEventDispatcherEvdev* const dispatcher_;
+-  CursorDelegateEvdev* const cursor_;
++  const raw_ptr<DeviceEventDispatcherEvdev> dispatcher_;
++  const raw_ptr<CursorDelegateEvdev> cursor_;
+ 
+   const bool has_keyboard_;
+   const bool has_mouse_;

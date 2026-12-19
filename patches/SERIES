@@ -21,6 +21,7 @@ cros/0013-chromeos-camera-portal.patch
 cros/0014-remoting-chromeos-gio.patch
 cros/0016-language-packs-fontconfig-dep.patch
 cros/0018-webrtc-pipewire-spa-pod-compat.patch
+cros/0019-libinput-raw-ptr.patch
 aurade/0001-local-accounts-core.patch
 aurade/0002-local-account-oobe.patch
 aurade/0003-local-account-login-flow.patch
