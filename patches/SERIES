@@ -148,3 +148,4 @@ aurade/0159-system-disks-are-not-new-drives-in-files.patch
 cros/0020-audio-pipewire-default-linux.patch
 cros/0021-terminal-allow-new-privs.patch
 cros/0022-files-myfiles-home-downloads-xdg.patch
+cros/0023-evdev-mouse-wheel-scroll.patch

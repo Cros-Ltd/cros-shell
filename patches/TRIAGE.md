@@ -368,3 +368,10 @@ ganha o ramo local-account para o XDG_DOWNLOAD_DIR (espelha
 chamá-lo); capturas de tela vão para XDG_PICTURES_DIR/Screenshots
 (`ChromeCaptureModeDelegate`, pré-criado pela sessão). Posição em
 SERIES: fim (após `aurade/0001`/`0013`, toques prévios no path_util).
+Feito: `cros/0023` (novo, sem original): scroll do mouse no fallback
+evdev — `EventConverterEvdevImpl` (que atende mouses com
+USE_EVDEV_GESTURES=false) converte REL_WHEEL/REL_HWHEEL e as
+variantes HI_RES em `DispatchMouseWheelEvent` (53px/notch,
+120 ticks/notch; horizontal negado como libinput/Wayland). Sem isso
+o ponteiro move mas a roda não rola. Posição em SERIES: fim (nenhum
+toque prévio nos arquivos).

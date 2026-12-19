@@ -1,0 +1,121 @@
+diff --git a/ui/events/ozone/evdev/event_converter_evdev_impl.cc b/ui/events/ozone/evdev/event_converter_evdev_impl.cc
+index 0777984c71..dd746c52ef 100644
+--- a/ui/events/ozone/evdev/event_converter_evdev_impl.cc
++++ b/ui/events/ozone/evdev/event_converter_evdev_impl.cc
+@@ -23,6 +23,14 @@
+ #include "ui/events/ozone/evdev/numberpad_metrics.h"
+ #include "ui/events/ozone/features.h"
+ 
++// Hi-res wheel axes (Linux 5.0+); the sysroot headers may predate them.
++#ifndef REL_WHEEL_HI_RES
++#define REL_WHEEL_HI_RES 0x0b
++#endif
++#ifndef REL_HWHEEL_HI_RES
++#define REL_HWHEEL_HI_RES 0x0c
++#endif
++
+ #if BUILDFLAG(IS_CHROMEOS)
+ #include "ui/events/ozone/evdev/numberpad_metrics.h"
+ #endif
+@@ -72,6 +80,8 @@ EventConverterEvdevImpl::EventConverterEvdevImpl(
+       has_assistant_key_(devinfo.HasKeyEvent(KEY_ASSISTANT)),
+       has_function_key_(devinfo.HasKeyEvent(KEY_FN)),
+       has_caps_lock_led_(devinfo.HasLedEvent(LED_CAPSL)),
++      has_hires_wheel_x_(devinfo.HasRelEvent(REL_HWHEEL_HI_RES)),
++      has_hires_wheel_y_(devinfo.HasRelEvent(REL_WHEEL_HI_RES)),
+       controller_(FROM_HERE),
+       cursor_(cursor),
+       dispatcher_(dispatcher) {
+@@ -272,6 +282,25 @@ void EventConverterEvdevImpl::ConvertMouseMoveEvent(const input_event& input) {
+     case REL_Y:
+       y_offset_ = input.value;
+       break;
++    // Without the gestures library (USE_EVDEV_GESTURES off) no other
++    // converter turns wheel motion into scrolls, so this fallback does:
++    // REL_WHEEL up is positive, matching Chromium's scroll-up; the
++    // horizontal axis is negated the same way libinput and Wayland
++    // negate theirs (scroll-right is negative).
++    case REL_WHEEL:
++      if (!has_hires_wheel_y_)
++        wheel_ticks_y_ += input.value * 120;
++      break;
++    case REL_HWHEEL:
++      if (!has_hires_wheel_x_)
++        wheel_ticks_x_ -= input.value * 120;
++      break;
++    case REL_WHEEL_HI_RES:
++      wheel_ticks_y_ += input.value;
++      break;
++    case REL_HWHEEL_HI_RES:
++      wheel_ticks_x_ -= input.value;
++      break;
+   }
+ }
+ 
+@@ -394,18 +423,36 @@ void EventConverterEvdevImpl::SetReceivedValidInputCallback(
+ }
+ 
+ void EventConverterEvdevImpl::FlushEvents(const input_event& input) {
+-  if (!cursor_ || (x_offset_ == 0 && y_offset_ == 0))
++  if (!cursor_ || (x_offset_ == 0 && y_offset_ == 0 && wheel_ticks_x_ == 0 &&
++                   wheel_ticks_y_ == 0))
+     return;
+ 
+-  cursor_->MoveCursor(gfx::Vector2dF(x_offset_, y_offset_));
++  if (x_offset_ != 0 || y_offset_ != 0) {
++    cursor_->MoveCursor(gfx::Vector2dF(x_offset_, y_offset_));
+ 
+-  dispatcher_->DispatchMouseMoveEvent(MouseMoveEventParams(
+-      input_device_.id, EF_NONE, cursor_->GetLocation(),
+-      nullptr /* ordinal_delta*/, PointerDetails(EventPointerType::kMouse),
+-      TimeTicksFromInputEvent(input)));
++    dispatcher_->DispatchMouseMoveEvent(MouseMoveEventParams(
++        input_device_.id, EF_NONE, cursor_->GetLocation(),
++        nullptr /* ordinal_delta*/, PointerDetails(EventPointerType::kMouse),
++        TimeTicksFromInputEvent(input)));
+ 
+-  x_offset_ = 0;
+-  y_offset_ = 0;
++    x_offset_ = 0;
++    y_offset_ = 0;
++  }
++
++  if (wheel_ticks_x_ != 0 || wheel_ticks_y_ != 0) {
++    // Traditional mice emit wheel events, not scrolls (see the gestures
++    // interpreter). One notch (120 ticks) scrolls kWheelDelta px.
++    constexpr int kTicksPerNotch = 120;
++    gfx::Vector2d ticks(wheel_ticks_x_, wheel_ticks_y_);
++    gfx::Vector2d delta(ticks.x() * MouseWheelEvent::kWheelDelta / kTicksPerNotch,
++                        ticks.y() * MouseWheelEvent::kWheelDelta / kTicksPerNotch);
++    dispatcher_->DispatchMouseWheelEvent(MouseWheelEventParams(
++        input_device_.id, cursor_->GetLocation(), delta, ticks,
++        TimeTicksFromInputEvent(input)));
++
++    wheel_ticks_x_ = 0;
++    wheel_ticks_y_ = 0;
++  }
+ }
+ 
+ std::ostream& EventConverterEvdevImpl::DescribeForLog(std::ostream& os) const {
+diff --git a/ui/events/ozone/evdev/event_converter_evdev_impl.h b/ui/events/ozone/evdev/event_converter_evdev_impl.h
+index bb340f01e0..cd04fa8685 100644
+--- a/ui/events/ozone/evdev/event_converter_evdev_impl.h
++++ b/ui/events/ozone/evdev/event_converter_evdev_impl.h
+@@ -118,6 +118,17 @@ class COMPONENT_EXPORT(EVDEV) EventConverterEvdevImpl
+   // Save y-axis events of relative devices to be flushed at EV_SYN time.
+   int y_offset_ = 0;
+ 
++  // Save wheel events of relative devices, in 120ths of a notch, to be
++  // flushed at EV_SYN time. Hi-res wheels report REL_WHEEL_HI_RES (already
++  // 120ths); classic wheels report whole REL_WHEEL notches, scaled here.
++  int wheel_ticks_x_ = 0;
++  int wheel_ticks_y_ = 0;
++
++  // True per axis when the device reports hi-res wheel axes; the matching
++  // classic REL_WHEEL events are then ignored to avoid double-scrolling.
++  bool has_hires_wheel_x_ = false;
++  bool has_hires_wheel_y_ = false;
++
+   // Saves the last scan code seen in order to attach it to the next key event.
+   // The scan code is sent as a separate event message EV_MSC with subtype
+   // MSC_SCAN prior to the EV_KEY message that contains the key code.
