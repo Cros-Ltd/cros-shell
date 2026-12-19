@@ -1,0 +1,594 @@
+diff --git a/chrome/browser/apps/app_service/app_service_proxy_base.cc b/chrome/browser/apps/app_service/app_service_proxy_base.cc
+index c3bd059623..5ea88c0655 100644
+--- a/chrome/browser/apps/app_service/app_service_proxy_base.cc
++++ b/chrome/browser/apps/app_service/app_service_proxy_base.cc
+@@ -102,7 +102,7 @@ AppServiceProxyBase::AppInnerIconLoader::LoadIconFromIconKey(
+     return nullptr;
+   }
+ 
+-  auto* publisher = host_->GetPublisher(app_type);
++  auto* publisher = host_->GetPublisherForAppId(id, app_type);
+   if (!publisher) {
+     LOG(WARNING) << "No publisher for requested icon";
+     std::move(callback).Run(std::make_unique<IconValue>());
+@@ -188,6 +188,16 @@ Publisher* AppServiceProxyBase::GetPublisher(AppType app_type) {
+   return it == publishers_.end() ? nullptr : it->second;
+ }
+ 
++Publisher* AppServiceProxyBase::GetPublisherForAppId(const std::string& app_id,
++                                                     AppType app_type) {
++  for (const auto& [prefix, publisher] : publishers_by_app_id_prefix_) {
++    if (app_id.rfind(prefix, 0) == 0) {
++      return publisher;
++    }
++  }
++  return GetPublisher(app_type);
++}
++
+ // In ChromeOS, this is defined in AppServiceProxyAsh.
+ #if !BUILDFLAG(IS_CHROMEOS)
+ bool AppServiceProxyBase::MaybeShowLaunchPreventionDialog(
+@@ -218,6 +228,12 @@ void AppServiceProxyBase::RegisterPublisher(AppType app_type,
+   publishers_[app_type] = publisher;
+ }
+ 
++void AppServiceProxyBase::RegisterPublisherForAppIdPrefix(
++    const std::string& prefix,
++    Publisher* publisher) {
++  publishers_by_app_id_prefix_[prefix] = publisher;
++}
++
+ void AppServiceProxyBase::UnregisterPublisher(AppType app_type) {
+   publishers_.erase(app_type);
+ }
+@@ -279,7 +295,8 @@ void AppServiceProxyBase::Launch(const std::string& app_id,
+   app_registry_cache_.ForOneApp(
+       app_id, [this, event_flags, launch_source,
+                &window_info](const apps::AppUpdate& update) {
+-        auto* publisher = GetPublisher(update.AppType());
++        auto* publisher =
++            GetPublisherForAppId(update.AppId(), update.AppType());
+         if (!publisher) {
+           return;
+         }
+@@ -307,7 +324,8 @@ void AppServiceProxyBase::LaunchAppWithFiles(
+   app_registry_cache_.ForOneApp(
+       app_id, [this, event_flags, launch_source,
+                &file_paths](const apps::AppUpdate& update) {
+-        auto* publisher = GetPublisher(update.AppType());
++        auto* publisher =
++            GetPublisherForAppId(update.AppId(), update.AppType());
+         if (!publisher) {
+           return;
+         }
+@@ -345,7 +363,7 @@ void AppServiceProxyBase::LaunchAppWithIntent(const std::string& app_id,
+                                          launch_source, &window_info,
+                                          callback = std::move(callback)](
+                                             const AppUpdate& update) mutable {
+-    auto* publisher = GetPublisher(update.AppType());
++    auto* publisher = GetPublisherForAppId(update.AppId(), update.AppType());
+     if (!publisher) {
+       std::move(callback).Run(LaunchResult::kFailed);
+       return;
+@@ -389,7 +407,7 @@ void AppServiceProxyBase::LaunchAppWithUrl(const std::string& app_id,
+ void AppServiceProxyBase::LaunchAppWithParams(AppLaunchParams&& params,
+                                               LaunchCallback callback) {
+   auto app_type = app_registry_cache_.GetAppType(params.app_id);
+-  auto* publisher = GetPublisher(app_type);
++  auto* publisher = GetPublisherForAppId(params.app_id, app_type);
+   if (!publisher) {
+     std::move(callback).Run(LaunchResult::kFailed);
+     return;
+diff --git a/chrome/browser/apps/app_service/app_service_proxy_base.h b/chrome/browser/apps/app_service/app_service_proxy_base.h
+index ef9ee675f6..1dde075c58 100644
+--- a/chrome/browser/apps/app_service/app_service_proxy_base.h
++++ b/chrome/browser/apps/app_service/app_service_proxy_base.h
+@@ -111,6 +111,15 @@ class AppServiceProxyBase : public KeyedService,
+   // than this object.
+   void RegisterPublisher(AppType app_type, Publisher* publisher);
+ 
++  // Registers `publisher` as the handler for launches and icon loads of
++  // apps whose app_id starts with `prefix`, taking precedence over the
++  // per-type registration. Cros compatibility: the XDG desktop publisher
++  // shares AppType::kRemote with RemoteApps, whose registration (done
++  // lazily when the first kRemote app item is built) would otherwise
++  // steal routing for XDG apps.
++  void RegisterPublisherForAppIdPrefix(const std::string& prefix,
++                                       Publisher* publisher);
++
+   // UnRegisters the publisher for `app_type`, As the publisher(ArcApps) might
+   // be destroyed earlier than AppServiceProxy.
+   void UnregisterPublisher(AppType app_type);
+@@ -374,6 +383,11 @@ class AppServiceProxyBase : public KeyedService,
+ 
+   Publisher* GetPublisher(AppType app_type);
+ 
++  // Like GetPublisher, but an app_id-prefix registration (see
++  // RegisterPublisherForAppIdPrefix) wins over the per-type registration.
++  Publisher* GetPublisherForAppId(const std::string& app_id,
++                                  AppType app_type);
++
+   // Returns true if the app cannot be launched and a launch prevention dialog
+   // is shown to the user (e.g. the app is paused or blocked). Returns false
+   // otherwise (and the app can be launched).
+@@ -426,6 +440,8 @@ class AppServiceProxyBase : public KeyedService,
+   const raw_ref<PublisherHostFactory> publisher_host_factory_;
+   std::unique_ptr<PublisherHost> publisher_host_;
+   base::flat_map<AppType, raw_ptr<Publisher, DanglingUntriaged>> publishers_;
++  base::flat_map<std::string, raw_ptr<Publisher, DanglingUntriaged>>
++      publishers_by_app_id_prefix_;
+ 
+   apps::AppRegistryCache app_registry_cache_;
+   apps::AppCapabilityAccessCache app_capability_access_cache_;
+diff --git a/chrome/browser/apps/app_service/publishers/BUILD.gn b/chrome/browser/apps/app_service/publishers/BUILD.gn
+index 68374854ae..63f66e6bf4 100644
+--- a/chrome/browser/apps/app_service/publishers/BUILD.gn
++++ b/chrome/browser/apps/app_service/publishers/BUILD.gn
+@@ -44,6 +44,7 @@ source_set("publishers") {
+     "//chrome/browser/ui/waap:window_creation",
+     "//chrome/browser/web_applications",
+     "//chrome/browser/web_applications/app_service",
++    "//ui/gfx",
+   ]
+ 
+   # TODO(crbug.com/441649482): circular dependency to support concrete
+diff --git a/chrome/browser/apps/app_service/publishers/app_publisher.cc b/chrome/browser/apps/app_service/publishers/app_publisher.cc
+index a3fa83cd41..b9e88a6445 100644
+--- a/chrome/browser/apps/app_service/publishers/app_publisher.cc
++++ b/chrome/browser/apps/app_service/publishers/app_publisher.cc
+@@ -51,6 +51,10 @@ void AppPublisher::RegisterPublisher(AppType app_type) {
+   proxy_->RegisterPublisher(app_type, this);
+ }
+ 
++void AppPublisher::RegisterPublisherForAppIdPrefix(const std::string& prefix) {
++  proxy_->RegisterPublisherForAppIdPrefix(prefix, this);
++}
++
+ void AppPublisher::LoadIcon(const std::string& app_id,
+                             const IconKey& icon_key,
+                             apps::IconType icon_type,
+diff --git a/chrome/browser/apps/app_service/publishers/app_publisher.h b/chrome/browser/apps/app_service/publishers/app_publisher.h
+index 3bd489956e..290956c35b 100644
+--- a/chrome/browser/apps/app_service/publishers/app_publisher.h
++++ b/chrome/browser/apps/app_service/publishers/app_publisher.h
+@@ -61,6 +61,10 @@ class AppPublisher : public Publisher {
+   // sends the initial list of apps to the App Service.
+   void RegisterPublisher(AppType app_type);
+ 
++  // Registers this publisher for app_id-prefix routing (see
++  // AppServiceProxyBase::RegisterPublisherForAppIdPrefix).
++  void RegisterPublisherForAppIdPrefix(const std::string& prefix);
++
+   // Publisher overrides
+   void LaunchAppWithFiles(const std::string& app_id,
+                           int32_t event_flags,
+diff --git a/chrome/browser/apps/app_service/publishers/publisher_host_impl.cc b/chrome/browser/apps/app_service/publishers/publisher_host_impl.cc
+index cd1661816b..cedb68b633 100644
+--- a/chrome/browser/apps/app_service/publishers/publisher_host_impl.cc
++++ b/chrome/browser/apps/app_service/publishers/publisher_host_impl.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/apps/app_service/publishers/publisher_host_impl.h"
+ 
++#include "base/command_line.h"
+ #include "chrome/browser/apps/app_service/app_service_proxy.h"
+ #include "chrome/browser/apps/app_service/publishers/extension_apps.h"
+ #include "chrome/browser/web_applications/app_service/web_apps.h"
+@@ -13,6 +14,7 @@
+ #include "chrome/browser/apps/app_service/publishers/bruschetta_apps.h"
+ #include "chrome/browser/apps/app_service/publishers/crostini_apps.h"
+ #include "chrome/browser/apps/app_service/publishers/extension_apps_chromeos.h"
++#include "chrome/browser/apps/app_service/publishers/xdg_desktop_apps.h"
+ #include "chrome/browser/ash/guest_os/guest_os_registry_service_factory.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
+@@ -101,6 +103,15 @@ void PublisherHostImpl::Initialize() {
+     crostini_apps_ = std::make_unique<CrostiniApps>(proxy_);
+     crostini_apps_->Initialize();
+ 
++    // Cros compatibility: on local accounts the installed Linux
++    // applications (Firefox, VLC, ...) are published to the launcher at
++    // login. Without this the publisher only starts lazily when an exo
++    // window is tracked, so nothing is ever listed up front.
++    constexpr char kCrosLocalAccountsSwitch[] = "cros-enable-local-accounts";
++    if (base::CommandLine::ForCurrentProcess()->HasSwitch(
++            kCrosLocalAccountsSwitch)) {
++      chrome::XdgDesktopAppPublisher::Create(proxy_);
++    }
+   }
+ 
+   chrome_apps_ =
+diff --git a/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc b/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc
+index 16020797b7..e9778b6e0f 100644
+--- a/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc
++++ b/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc
+@@ -14,18 +14,25 @@
+ #include <utility>
+ #include <vector>
+ 
++#include "base/command_line.h"
++#include "base/containers/span.h"
+ #include "base/files/file_enumerator.h"
+ #include "base/files/file_path.h"
+ #include "base/files/file_path_watcher.h"
+ #include "base/files/file_util.h"
++#include "base/logging.h"
+ #include "base/process/launch.h"
+ #include "base/process/process.h"
+ #include "base/strings/string_split.h"
+ #include "base/strings/utf_string_conversions.h"
++#include "base/task/thread_pool.h"
+ #include "components/app_constants/constants.h"
+ #include "components/exo/shell_surface_util.h"
+ #include "components/services/app_service/public/cpp/app_launch_util.h"
+ #include "components/services/app_service/public/cpp/app_types.h"
++#include "components/services/app_service/public/cpp/icon_effects.h"
++#include "components/services/app_service/public/cpp/icon_types.h"
++#include "ui/gfx/image/image.h"
+ 
+ namespace chrome {
+ namespace {
+@@ -40,6 +47,11 @@ std::map<std::string, std::string> ParseDesktopFileLines(
+   if (!base::ReadFileToString(path, &contents)) {
+     return values;
+   }
++  // Only the [Desktop Entry] section describes the application itself;
++  // [Desktop Action ...] sections carry their own Name/Exec and must not
++  // overwrite them (Firefox would otherwise become "Open Profile
++  // Manager" launching --ProfileManager).
++  bool in_desktop_entry = false;
+   for (const auto& raw_line : base::SplitString(contents, "\n",
+                                                 base::KEEP_WHITESPACE,
+                                                 base::SPLIT_WANT_ALL)) {
+@@ -47,7 +59,11 @@ std::map<std::string, std::string> ParseDesktopFileLines(
+     while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) {
+       line.pop_back();
+     }
+-    if (line.empty() || line[0] == '#' || line[0] == '[' ||
++    if (!line.empty() && line[0] == '[') {
++      in_desktop_entry = (line == "[Desktop Entry]");
++      continue;
++    }
++    if (!in_desktop_entry || line.empty() || line[0] == '#' ||
+         line.find('=') == std::string::npos) {
+       continue;
+     }
+@@ -57,7 +73,7 @@ std::map<std::string, std::string> ParseDesktopFileLines(
+   return values;
+ }
+ 
+-std::vector<base::FilePath> GetDesktopRoots() {
++std::vector<base::FilePath> GetDataDirs() {
+   std::vector<base::FilePath> dirs;
+   const char* xdg_data_dirs = std::getenv("XDG_DATA_DIRS");
+   if (xdg_data_dirs && *xdg_data_dirs) {
+@@ -74,8 +90,12 @@ std::vector<base::FilePath> GetDesktopRoots() {
+   if (home) {
+     dirs.emplace_back(base::FilePath(std::string(home) + "/.local/share"));
+   }
++  return dirs;
++}
++
++std::vector<base::FilePath> GetDesktopRoots() {
+   std::vector<base::FilePath> roots;
+-  for (auto& dir : dirs) {
++  for (auto& dir : GetDataDirs()) {
+     auto app_dir = dir.Append(base::FilePath("applications"));
+     if (base::PathExists(app_dir) &&
+         std::find(roots.begin(), roots.end(), app_dir) == roots.end()) {
+@@ -127,24 +147,121 @@ std::set<std::string> ParseCategories(const std::string& raw) {
+   return categories;
+ }
+ 
+-// Returns the first readable <root>/icons/<name>.{png,svg,xpm}.
++// Resolves a desktop file's Icon value to a readable image file.
++//
++// An absolute path is used as is. A themed name is looked up where real
++// icon themes keep it (`icons/hicolor/<size>/apps/<name>.png`, largest
++// first), then in the legacy flat spots (`icons/<name>.png`,
++// `pixmaps/<name>.png`). Only PNG is returned: SVG/XPM have no decoder
++// on this path, and every app that matters ships a PNG in hicolor.
+ std::optional<base::FilePath> FindXdgIconFile(const std::string& name) {
+-  for (const auto& root : GetDesktopRoots()) {
+-    if (root.BaseName().value() != "applications") {
+-      continue;
+-    }
+-    const base::FilePath icons_root = root.DirName().Append("icons");
+-    for (const char* ext : {".png", ".svg", ".xpm"}) {
++  if (name.empty()) {
++    return std::nullopt;
++  }
++  base::FilePath direct(name);
++  if (direct.IsAbsolute() && base::PathExists(direct) &&
++      direct.Extension() == ".png") {
++    return direct;
++  }
++  if (name.find('/') != std::string::npos) {
++    return std::nullopt;
++  }
++  constexpr const char* kSizes[] = {
++      "256x256", "128x128", "64x64", "48x48", "32x32", "22x22", "16x16",
++  };
++  for (const auto& dir : GetDataDirs()) {
++    const base::FilePath hicolor = dir.Append("icons").Append("hicolor");
++    for (const char* size : kSizes) {
+       const base::FilePath candidate =
+-          icons_root.Append(base::FilePath(name + ext));
++          hicolor.Append(size).Append("apps").Append(name + ".png");
+       if (base::PathExists(candidate)) {
+         return candidate;
+       }
+     }
++    for (const auto& flat :
++         {dir.Append("icons").Append(name + ".png"),
++          dir.Append("pixmaps").Append(name + ".png")}) {
++      if (base::PathExists(flat)) {
++        return flat;
++      }
++    }
+   }
+   return std::nullopt;
+ }
+ 
++// Resolves, reads and decodes an icon name. Runs on a worker thread;
++// answers null when there is nothing usable so the caller falls back
++// to the default.
++apps::IconValuePtr ReadXdgIcon(const std::string& name,
++                               apps::IconType icon_type) {
++  std::optional<base::FilePath> path = FindXdgIconFile(name);
++  if (!path) {
++    return nullptr;
++  }
++  std::string bytes;
++  if (!base::ReadFileToString(*path, &bytes) || bytes.empty()) {
++    return nullptr;
++  }
++  auto iv = std::make_unique<apps::IconValue>();
++  iv->icon_type = icon_type;
++  if (icon_type == apps::IconType::kCompressed) {
++    iv->compressed.assign(bytes.begin(), bytes.end());
++    return iv;
++  }
++  const base::span<const uint8_t> png(
++      reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size());
++  gfx::Image image = gfx::Image::CreateFrom1xPNGBytes(png);
++  if (image.IsEmpty()) {
++    return nullptr;
++  }
++  iv->uncompressed = *image.ToImageSkia();
++  return iv;
++}
++
++// The environment every Linux application launched from the desktop gets.
++//
++// WAYLAND_DISPLAY is exo's own socket (Ash's server), never the host
++// compositor's: in a nested run chrome itself runs on the host socket,
++// while its children must open on exo. The toolkit variables are
++// defaults, set only when the user or session did not set them.
++// (Twin of the table in chromeos/process_proxy/process_proxy.cc, which
++// covers Terminal shells; keep the two in sync.)
++void SetLinuxAppEnvironment(base::LaunchOptions* options) {
++  const base::CommandLine* command_line =
++      base::CommandLine::ForCurrentProcess();
++  std::string wayland_socket =
++      command_line->GetSwitchValueASCII("wayland-server-socket");
++  if (wayland_socket.empty()) {
++    const char* exo_display = std::getenv("EXO_WAYLAND_DISPLAY");
++    wayland_socket =
++        (exo_display && *exo_display) ? exo_display : "exo-wayland-0";
++  }
++  options->environment["WAYLAND_DISPLAY"] = wayland_socket;
++  if (const char* x11_display = std::getenv("CROS_HOST_APP_X11_DISPLAY")) {
++    if (*x11_display) {
++      options->environment["DISPLAY"] = x11_display;
++    }
++  }
++  options->environment["XDG_SESSION_TYPE"] = "wayland";
++  constexpr std::pair<const char*, const char*> kToolkitDefaults[] = {
++      {"MOZ_ENABLE_WAYLAND", "1"},
++      {"QT_QPA_PLATFORM", "wayland;xcb"},
++      {"GDK_BACKEND", "wayland,x11"},
++      {"SDL_VIDEODRIVER", "wayland"},
++      {"_JAVA_AWT_WM_NONREPARENTING", "1"},
++  };
++  for (const auto& [key, value] : kToolkitDefaults) {
++    const char* current = std::getenv(key);
++    if (!current || !*current) {
++      options->environment[key] = value;
++    }
++  }
++  const base::FilePath home = base::GetHomeDir();
++  if (!home.empty()) {
++    options->current_directory = home;
++  }
++}
++
+ }  // namespace
+ 
+ std::set<std::string> XdgDesktopAppPublisher::published_ids_;
+@@ -168,6 +285,10 @@ bool XdgDesktopAppPublisher::IsPublishedAppId(const std::string& app_id) {
+ XdgDesktopAppPublisher::XdgDesktopAppPublisher(apps::AppServiceProxy* proxy)
+     : AppPublisher(proxy) {
+   RegisterPublisher(apps::AppType::kRemote);
++  // kRemote is shared with RemoteApps, whose lazy registration (on first
++  // kRemote app item) would steal launch/icon routing; the app_id prefix
++  // registration keeps "xdg:" apps routed here regardless of order.
++  RegisterPublisherForAppIdPrefix(kXdgAppIdPrefix);
+   for (const auto& root : GetDesktopRoots()) {
+     if (!base::PathExists(root)) {
+       continue;
+@@ -204,7 +325,9 @@ void XdgDesktopAppPublisher::Rescan() {
+           apps.count(desktop_file.desktop_id)) {
+         continue;
+       }
+-      ParseDesktopFile(file, &desktop_file);
++      if (!ParseDesktopFile(file, &desktop_file)) {
++        continue;
++      }
+       apps.emplace(desktop_file.desktop_id, std::move(desktop_file));
+     }
+   }
+@@ -214,25 +337,45 @@ void XdgDesktopAppPublisher::Rescan() {
+   for (const auto& [desktop_id, file] : apps_) {
+     const std::string app_id = std::string(kXdgAppIdPrefix) + desktop_id;
+     ids.insert(app_id);
+-    Publish(MakeApp(apps::AppType::kRemote, app_id, apps::Readiness::kReady,
+-                    file.name.empty() ? desktop_id : file.name,
+-                    apps::InstallReason::kSystem,
+-                    apps::InstallSource::kSystem));
++    apps::AppPtr app =
++        MakeApp(apps::AppType::kRemote, app_id, apps::Readiness::kReady,
++                file.name.empty() ? desktop_id : file.name,
++                apps::InstallReason::kSystem, apps::InstallSource::kSystem);
++    // The launcher and its search hide apps whose show_in_launcher /
++    // show_in_search are unset (value_or(false) in
++    // ShouldShowInLauncher / AppSearchDataSource); installed Linux
++    // apps are exactly what both must list.
++    app->show_in_launcher = true;
++    app->show_in_search = true;
++    // Without an icon_key the app-list icon loader never asks the
++    // publisher for artwork (OnAppUpdate gates on IconKeyChanged).
++    app->icon_key = apps::IconKey(apps::IconEffects::kNone);
++    Publish(std::move(app));
+   }
+   published_ids_ = std::move(ids);
++  LOG(INFO) << "Published " << published_ids_.size() << " XDG desktop apps.";
+ }
+ 
+-void XdgDesktopAppPublisher::ParseDesktopFile(const base::FilePath& path,
++bool XdgDesktopAppPublisher::ParseDesktopFile(const base::FilePath& path,
+                                                DesktopFile* file) {
+   const auto values = ParseDesktopFileLines(path);
+   auto get_val = [&](const std::string& k) -> std::string {
+     auto it = values.find(k);
+     return it != values.end() ? it->second : std::string();
+   };
++  // Only launchable applications are published: links and directories
++  // have no Exec, and hidden entries asked not to be shown.
++  if (get_val("Type") != "Application" || get_val("Exec").empty()) {
++    return false;
++  }
++  if (get_val("NoDisplay") == "true" || get_val("Hidden") == "true") {
++    return false;
++  }
+   file->name = get_val("Name");
+   file->exec = get_val("Exec");
+   file->icon = get_val("Icon");
+   file->categories = ParseCategories(get_val("Categories"));
++  return true;
+ }
+ 
+ void XdgDesktopAppPublisher::Launch(const std::string& app_id,
+@@ -244,6 +387,8 @@ void XdgDesktopAppPublisher::Launch(const std::string& app_id,
+     desktop_id = desktop_id.substr(strlen(kXdgAppIdPrefix));
+   }
+   auto it = apps_.find(desktop_id);
++  LOG(INFO) << "XDG launch requested for " << app_id << " found="
++            << (it != apps_.end());
+   if (it == apps_.end() || it->second.exec.empty()) {
+     return;
+   }
+@@ -252,10 +397,64 @@ void XdgDesktopAppPublisher::Launch(const std::string& app_id,
+   if (args.empty()) {
+     return;
+   }
+-  base::Process process = base::LaunchProcess(args, base::LaunchOptions());
++  base::LaunchOptions options;
++  SetLinuxAppEnvironment(&options);
++  base::Process process = base::LaunchProcess(args, options);
+   (void)process;
+ }
+ 
++void XdgDesktopAppPublisher::LoadIcon(const std::string& app_id,
++                                      const apps::IconKey& icon_key,
++                                      apps::IconType icon_type,
++                                      int32_t size_hint_in_dip,
++                                      bool allow_placeholder_icon,
++                                      apps::LoadIconCallback callback) {
++  std::string desktop_id = app_id;
++  if (desktop_id.rfind(kXdgAppIdPrefix, 0) == 0) {
++    desktop_id = desktop_id.substr(strlen(kXdgAppIdPrefix));
++  }
++  std::string icon_name;
++  auto it = apps_.find(desktop_id);
++  if (it != apps_.end()) {
++    icon_name = it->second.icon;
++  }
++  LOG(INFO) << "XDG LoadIcon " << app_id << " icon=" << icon_name;
++  if (icon_name.empty()) {
++    AppPublisher::LoadIcon(app_id, icon_key, icon_type, size_hint_in_dip,
++                           allow_placeholder_icon, std::move(callback));
++    return;
++  }
++  // Resolution, reads and PNG decoding stay off the UI thread. A failure
++  // still answers, with the default icon: an app without artwork is an
++  // app, not an error.
++  std::unique_ptr<apps::IconKey> icon_key_copy = icon_key.Clone();
++  base::ThreadPool::PostTaskAndReplyWithResult(
++      FROM_HERE, {base::MayBlock()},
++      base::BindOnce(&ReadXdgIcon, icon_name, icon_type),
++      base::BindOnce(
++          [](base::WeakPtr<XdgDesktopAppPublisher> self,
++             const std::string& app_id,
++             std::unique_ptr<apps::IconKey> icon_key,
++             apps::IconType icon_type, int32_t size_hint_in_dip,
++             bool allow_placeholder_icon, apps::LoadIconCallback callback,
++             apps::IconValuePtr iv) {
++            if (iv) {
++              std::move(callback).Run(std::move(iv));
++              return;
++            }
++            if (self) {
++              self->AppPublisher::LoadIcon(
++                  app_id, *icon_key, icon_type, size_hint_in_dip,
++                  allow_placeholder_icon, std::move(callback));
++              return;
++            }
++            std::move(callback).Run(std::make_unique<apps::IconValue>());
++          },
++          weak_ptr_factory_.GetWeakPtr(), app_id, std::move(icon_key_copy),
++          icon_type, size_hint_in_dip, allow_placeholder_icon,
++          std::move(callback)));
++}
++
+ void XdgDesktopAppPublisher::LaunchAppWithParams(
+     apps::AppLaunchParams&& params,
+     apps::LaunchCallback callback) {
+diff --git a/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.h b/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.h
+index 1fce7660f5..59003f0369 100644
+--- a/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.h
++++ b/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.h
+@@ -18,6 +18,7 @@
+ #include "base/memory/weak_ptr.h"
+ #include "chrome/browser/apps/app_service/app_service_proxy_forward.h"
+ #include "chrome/browser/apps/app_service/publishers/app_publisher.h"
++#include "components/services/app_service/public/cpp/icon_types.h"
+ 
+ namespace aura {
+ class Window;
+@@ -49,6 +50,12 @@ class XdgDesktopAppPublisher : public apps::AppPublisher {
+               apps::WindowInfoPtr window_info) override;
+   void LaunchAppWithParams(apps::AppLaunchParams&& params,
+                            apps::LaunchCallback callback) override;
++  void LoadIcon(const std::string& app_id,
++                const apps::IconKey& icon_key,
++                apps::IconType icon_type,
++                int32_t size_hint_in_dip,
++                bool allow_placeholder_icon,
++                apps::LoadIconCallback callback) override;
+ 
+  private:
+   struct DesktopFile {
+@@ -64,8 +71,10 @@ class XdgDesktopAppPublisher : public apps::AppPublisher {
+   // Publishes the scanned desktop files.
+   void Rescan();
+ 
+-  // Parses a simple "Key=Value" desktop file into |file|.
+-  void ParseDesktopFile(const base::FilePath& path, DesktopFile* file);
++  // Parses a simple "Key=Value" desktop file into |file|. Answers false
++  // for entries that must not be published (not an application, nothing
++  // to execute, or explicitly hidden).
++  bool ParseDesktopFile(const base::FilePath& path, DesktopFile* file);
+ 
+   // Re-scans the application directories after a change.
+   void OnDirChanged(const base::FilePath& path, bool error);

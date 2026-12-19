@@ -427,3 +427,11 @@ ligados — `RegisterCrosLocalRootVolumes` estava morto-gated em
 switch `--cros-enable-local-accounts` sozinho seleciona o modo
 local agora, então Computer/Home/Desktop/... montam. Posição em
 SERIES: fim (após `aurade/0013` + `cros/0022`, toques prévios).
+Feito: `cros/0030` (novo, sem original): apps XDG no launcher —
+`PublisherHostImpl::Initialize` cria o `XdgDesktopAppPublisher` no
+login das contas locais (antes só lazy no window tracker: launcher
+sempre vazio); filtra não-aplicações e ocultos (`Type`,
+`NoDisplay`/`Hidden`); `LoadIcon` resolve PNG em hicolor/pixmaps
+fora da UI thread com fallback ao ícone padrão; launch com o env
+do A1; log INFO com a contagem publicada. Posição em SERIES: fim
+(após `neolacros/0007` + `cros/0010`, toques prévios).
