@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc b/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc
-index 824d509ef5..a69639a376 100644
+index 3a586d357d..f77c9775a3 100644
 --- a/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc
 +++ b/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc
-@@ -179,6 +179,54 @@ std::vector<std::string> ParseMimeTypes(const std::string& raw) {
+@@ -180,6 +180,54 @@ std::vector<std::string> ParseMimeTypes(const std::string& raw) {
    return result;
  }
  
@@ -57,20 +57,21 @@ index 824d509ef5..a69639a376 100644
  // Expands the field codes of a desktop Exec line against the intent's
  // files, per the Desktop Entry spec: %f/%F take local paths, %u/%U take
  // file:// URLs, %i expands to --icon <icon>, %c/%k to the translated name
-@@ -389,6 +437,67 @@ bool XdgDesktopAppPublisher::IsPublishedAppId(const std::string& app_id) {
+@@ -390,6 +438,92 @@ bool XdgDesktopAppPublisher::IsPublishedAppId(const std::string& app_id) {
    return !app_id.empty() && published_ids_.count(app_id) > 0;
  }
  
 +std::optional<std::string> XdgDesktopAppPublisher::ResolveAppIdForWindow(
 +    const std::optional<std::string>& app_id,
-+    const std::optional<std::string>& startup_id) const {
++    const std::optional<std::string>& startup_id,
++    const std::optional<std::string>& title) const {
 +  std::vector<std::string> candidates;
 +  for (const auto& maybe : {app_id, startup_id}) {
 +    if (maybe && !maybe->empty()) {
 +      candidates.push_back(StripDesktopSuffix(*maybe));
 +    }
 +  }
-+  if (candidates.empty() || apps_.empty()) {
++  if (apps_.empty()) {
 +    return std::nullopt;
 +  }
 +  auto keys_for = [](const DesktopFile& file) {
@@ -116,16 +117,40 @@ index 824d509ef5..a69639a376 100644
 +      }
 +    }
 +  }
-+  VLOG(1) << "XDG shelf: no published app matches app_id="
-+          << (app_id ? *app_id : std::string("(none)")) << " startup_id="
-+          << (startup_id ? *startup_id : std::string("(none)"));
++  // Last resort: the window title. Some toolkits never set a Wayland
++  // app_id (Qt apps without setDesktopFileName) — the AuraDE host-apps
++  // matching (Labs 0021) also fell back to the app name. Exact or
++  // "<file> - <name>"-style titles both count, case-insensitively.
++  if (title && !title->empty()) {
++    const std::string want_title = base::ToLowerASCII(*title);
++    for (const auto& [desktop_id, file] : apps_) {
++      if (file.name.empty()) {
++        continue;
++      }
++      const std::string name = base::ToLowerASCII(file.name);
++      if (want_title == name ||
++          want_title.find(name) != std::string::npos) {
++        LOG(INFO) << "XDG shelf match by title app_id="
++                  << (app_id ? *app_id : std::string("(none)"))
++                  << " startup_id="
++                  << (startup_id ? *startup_id : std::string("(none)"))
++                  << " title=" << *title << " -> xdg:" << desktop_id;
++        return std::string(kXdgAppIdPrefix) + desktop_id;
++      }
++    }
++  }
++  LOG(WARNING) << "XDG shelf: no published app matches app_id="
++               << (app_id ? *app_id : std::string("(none)"))
++               << " startup_id="
++               << (startup_id ? *startup_id : std::string("(none)"))
++               << " title=" << (title ? *title : std::string("(none)"));
 +  return std::nullopt;
 +}
 +
  XdgDesktopAppPublisher::XdgDesktopAppPublisher(apps::AppServiceProxy* proxy)
      : AppPublisher(proxy) {
    RegisterPublisher(apps::AppType::kRemote);
-@@ -495,6 +604,7 @@ bool XdgDesktopAppPublisher::ParseDesktopFile(const base::FilePath& path,
+@@ -498,6 +632,7 @@ bool XdgDesktopAppPublisher::ParseDesktopFile(const base::FilePath& path,
    file->icon = get_val("Icon");
    file->categories = ParseCategories(get_val("Categories"));
    file->mime_types = ParseMimeTypes(get_val("MimeType"));
@@ -134,10 +159,10 @@ index 824d509ef5..a69639a376 100644
    return true;
  }
 diff --git a/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.h b/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.h
-index c879ab1289..5069974c2b 100644
+index c879ab1289..984d6316d1 100644
 --- a/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.h
 +++ b/chrome/browser/apps/app_service/publishers/xdg_desktop_apps.h
-@@ -39,6 +39,15 @@ class XdgDesktopAppPublisher : public apps::AppPublisher {
+@@ -39,6 +39,16 @@ class XdgDesktopAppPublisher : public apps::AppPublisher {
    // Returns true when |app_id| ("xdg:<desktop_id>") is currently published.
    static bool IsPublishedAppId(const std::string& app_id);
  
@@ -148,12 +173,13 @@ index c879ab1289..5069974c2b 100644
 +  // exactly, then case-insensitively. Returns "xdg:<desktop_id>" or none.
 +  std::optional<std::string> ResolveAppIdForWindow(
 +      const std::optional<std::string>& app_id,
-+      const std::optional<std::string>& startup_id) const;
++      const std::optional<std::string>& startup_id,
++      const std::optional<std::string>& title = std::nullopt) const;
 +
    XdgDesktopAppPublisher(const XdgDesktopAppPublisher&) = delete;
    XdgDesktopAppPublisher& operator=(const XdgDesktopAppPublisher&) = delete;
    ~XdgDesktopAppPublisher() override;
-@@ -72,6 +81,8 @@ class XdgDesktopAppPublisher : public apps::AppPublisher {
+@@ -72,6 +82,8 @@ class XdgDesktopAppPublisher : public apps::AppPublisher {
      std::set<std::string> categories;
      // MimeType= entries, for intent filters ("Open with" in Files).
      std::vector<std::string> mime_types;
@@ -163,7 +189,7 @@ index c879ab1289..5069974c2b 100644
      std::string desktop_file_path;
    };
 diff --git a/chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.cc b/chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.cc
-index 3d7931b53e..cb6dd48aef 100644
+index 3d7931b53e..c18803597a 100644
 --- a/chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.cc
 +++ b/chrome/browser/ui/ash/shelf/app_service/app_service_app_window_crostini_tracker.cc
 @@ -4,6 +4,7 @@
@@ -174,7 +200,15 @@ index 3d7931b53e..cb6dd48aef 100644
  #include <utility>
  
  #include "ash/multi_user/multi_user_window_manager.h"
-@@ -115,25 +116,26 @@ void AppServiceAppWindowCrostiniTracker::OnWindowVisibilityChanged(
+@@ -15,6 +16,7 @@
+ #include "base/check_deref.h"
+ #include "base/containers/flat_tree.h"
+ #include "base/logging.h"
++#include "base/strings/utf_string_conversions.h"
+ #include "base/system/sys_info.h"
+ #include "base/time/time.h"
+ #include "chrome/browser/apps/app_service/app_service_proxy.h"
+@@ -115,25 +117,27 @@ void AppServiceAppWindowCrostiniTracker::OnWindowVisibilityChanged(
  
    // Lazily start the XdgDesktopAppPublisher so published "xdg:<desktop_id>"
    // apps can be mounted as shelf apps.
@@ -214,13 +248,14 @@ index 3d7931b53e..cb6dd48aef 100644
 +            shell_app_id ? std::optional<std::string>(*shell_app_id)
 +                         : std::nullopt,
 +            shell_startup_id ? std::optional<std::string>(*shell_startup_id)
-+                             : std::nullopt)) {
++                             : std::nullopt,
++            base::UTF16ToUTF8(window->GetTitle()))) {
 +      app_service_controller_->AddWindowToShelf(window,
 +                                                ash::ShelfID(*resolved));
        return;
      }
    }
-@@ -262,6 +264,27 @@ std::string AppServiceAppWindowCrostiniTracker::GetShelfAppId(
+@@ -262,6 +266,28 @@ std::string AppServiceAppWindowCrostiniTracker::GetShelfAppId(
    // future, this may be replaced by some way of matching the container that
    // runs this app with the user that owns it.
    Profile* primary_account_profile = PrimaryProfile();
@@ -238,7 +273,8 @@ index 3d7931b53e..cb6dd48aef 100644
 +                             : std::nullopt,
 +                shell_startup_id
 +                    ? std::optional<std::string>(*shell_startup_id)
-+                    : std::nullopt)) {
++                    : std::nullopt,
++                base::UTF16ToUTF8(window->GetTitle()))) {
 +          return *resolved;
 +        }
 +      }
