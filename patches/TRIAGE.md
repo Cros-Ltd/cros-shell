@@ -435,3 +435,17 @@ sempre vazio); filtra não-aplicações e ocultos (`Type`,
 fora da UI thread com fallback ao ícone padrão; launch com o env
 do A1; log INFO com a contagem publicada. Posição em SERIES: fim
 (após `neolacros/0007` + `cros/0010`, toques prévios).
+Feito: `cros/0031` (novo, sem original): env dos apps lançados pelo
+Terminal — `ProcessProxy::LaunchProcess` nas contas locais fixa
+`WAYLAND_DISPLAY` no socket do exo (switch, fallback
+`EXO_WAYLAND_DISPLAY`, fallback `exo-wayland-0`), `DISPLAY` do
+satélite, `XDG_SESSION_TYPE=wayland` e os cinco defaults de toolkit
+só-quando-ausentes (gêmeo da tabela do publisher 0030). Sem isso
+apps abriam no compositor errado (aninhado) ou em display nenhum
+(device). Posição em SERIES: fim (após `aurade/0012` + `cros/0021`).
+Feito: `cros/0032` (novo, sem original): socket exo sem grupo
+`wayland` — o WARNING some nas contas locais (VLOG; sessão
+monousuário não precisa do grupo) e a tolerância EPERM do chown
+passa a valer com o switch da sessão (o check de runtime é morto:
+forçado true). Posição em SERIES: fim (após `neolacros/0001+0002`,
+`cros/0010`, `aurade/0018+0117`, toques prévios no server.cc).

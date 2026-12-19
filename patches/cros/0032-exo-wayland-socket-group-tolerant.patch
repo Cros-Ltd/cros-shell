@@ -1,0 +1,52 @@
+diff --git a/components/exo/wayland/server.cc b/components/exo/wayland/server.cc
+index 22ad2c9e60..489bf15c24 100644
+--- a/components/exo/wayland/server.cc
++++ b/components/exo/wayland/server.cc
+@@ -52,6 +52,7 @@
+ #include "base/containers/span.h"
+ #include "base/files/file_path.h"
+ #include "base/files/file_util.h"
++#include "base/logging.h"
+ #include "base/no_destructor.h"
+ #include "base/posix/eintr_wrapper.h"
+ #include "base/rand_util.h"
+@@ -766,6 +767,14 @@ bool Server::Open() {
+     PLOG(ERROR) << "getgrnam_r";
+     return false;
+   }
++  // Cros local accounts run Ash as an unprivileged desktop user, and this
++  // build forces IsRunningOnChromeOS() true, so the session switch alone
++  // selects local mode (it also gates the group lookup below).
++  constexpr char kCrosLocalAccountsSwitch[] = "cros-enable-local-accounts";
++  const bool cros_local_mode =
++      base::CommandLine::ForCurrentProcess()->HasSwitch(
++          kCrosLocalAccountsSwitch) ||
++      !base::SysInfo::IsRunningOnChromeOS();
+   if (wayland_group_res) {
+     if (HANDLE_EINTR(chown(socket_path.MaybeAsASCII().c_str(), -1,
+                            wayland_group.gr_gid)) < 0) {
+@@ -774,7 +783,7 @@ bool Server::Open() {
+       // unprivileged desktop user. The socket is already owned by that user, so
+       // group ownership is only a cross-user convenience and should not prevent
+       // the Exo Wayland server from starting.
+-      if (!base::SysInfo::IsRunningOnChromeOS() && chown_errno == EPERM) {
++      if (cros_local_mode && chown_errno == EPERM) {
+         errno = chown_errno;
+         PLOG(WARNING) << "Ignoring Wayland socket group ownership failure";
+       } else {
+@@ -783,8 +792,14 @@ bool Server::Open() {
+         return false;
+       }
+     }
+-  } else {
++  } else if (!cros_local_mode) {
+     LOG(WARNING) << "Group '" << kWaylandSocketGroup << "' not found";
++  } else {
++    // Cros compatibility: generic Linux has no 'wayland' group, and a
++    // single-user session does not need one: the socket is owned by the
++    // session user with 0660 below, which is exactly who connects to it.
++    VLOG(1) << "Group '" << kWaylandSocketGroup
++            << "' not found; leaving socket user-owned";
+   }
+ 
+   if (!base::SetPosixFilePermissions(socket_path, 0660)) {

@@ -1,0 +1,52 @@
+diff --git a/chromeos/process_proxy/process_proxy.cc b/chromeos/process_proxy/process_proxy.cc
+index b19f3ed168..a1e115474a 100644
+--- a/chromeos/process_proxy/process_proxy.cc
++++ b/chromeos/process_proxy/process_proxy.cc
+@@ -269,6 +269,47 @@ bool ProcessProxy::LaunchProcess(const base::CommandLine& cmdline,
+   options.environment["TERM"] = "xterm-256color";
+   options.environment["CROS_USER_ID_HASH"] = user_id_hash;
+ 
++  // Cros compatibility: on local accounts the Terminal shell is a real
++  // Linux shell, and native apps started from it must open on Ash. They
++  // inherit this environment, so point them at exo's own socket (Ash's
++  // server), never at the host compositor's: in a nested run chrome
++  // itself runs on the host socket. The toolkit variables are defaults,
++  // set only when the user or session did not set them.
++  // (Twin of the table in
++  // chrome/browser/apps/app_service/publishers/xdg_desktop_apps.cc, which
++  // covers launcher apps; keep the two in sync.)
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
++          kCrosLocalAccountsSwitch)) {
++    std::string wayland_socket =
++        base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++            "wayland-server-socket");
++    if (wayland_socket.empty()) {
++      const char* exo_display = getenv("EXO_WAYLAND_DISPLAY");
++      wayland_socket =
++          (exo_display && *exo_display) ? exo_display : "exo-wayland-0";
++    }
++    options.environment["WAYLAND_DISPLAY"] = wayland_socket;
++    if (const char* x11_display = getenv("CROS_HOST_APP_X11_DISPLAY")) {
++      if (*x11_display) {
++        options.environment["DISPLAY"] = x11_display;
++      }
++    }
++    options.environment["XDG_SESSION_TYPE"] = "wayland";
++    constexpr std::pair<const char*, const char*> kToolkitDefaults[] = {
++        {"MOZ_ENABLE_WAYLAND", "1"},
++        {"QT_QPA_PLATFORM", "wayland;xcb"},
++        {"GDK_BACKEND", "wayland,x11"},
++        {"SDL_VIDEODRIVER", "wayland"},
++        {"_JAVA_AWT_WM_NONREPARENTING", "1"},
++    };
++    for (const auto& [key, value] : kToolkitDefaults) {
++      const char* current = getenv(key);
++      if (!current || !*current) {
++        options.environment[key] = value;
++      }
++    }
++  }
++
+   // Launch the process.
+   process_ = base::LaunchProcess(cmdline, options);
+ 
