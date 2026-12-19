@@ -449,3 +449,10 @@ monousuário não precisa do grupo) e a tolerância EPERM do chown
 passa a valer com o switch da sessão (o check de runtime é morto:
 forçado true). Posição em SERIES: fim (após `neolacros/0001+0002`,
 `cros/0010`, `aurade/0018+0117`, toques prévios no server.cc).
+Feito: `cros/0033` (novo, sem original): crash ao apertar Super/
+Search sem IME inicializado — `GetFocusedTextInputClient` (cópias em
+`quick_insert_caps_lock_bubble_controller.cc` e
+`quick_insert_controller.cc`) desreferenciava `IMEBridge::Get()`
+nulo; SEGV_MAPERR no desktop, antes de qualquer campo de texto
+focar. Null-check nos dois sítios. Incidental à verificação do
+item B (launcher por teclado). Posição em SERIES: fim.

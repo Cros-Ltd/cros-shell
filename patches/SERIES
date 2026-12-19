@@ -157,3 +157,4 @@ cros/0029-files-local-root-volumes-gate.patch
 cros/0030-xdg-desktop-apps-publish-icons-launch.patch
 cros/0031-terminal-launch-env.patch
 cros/0032-exo-wayland-socket-group-tolerant.patch
+cros/0033-quick-insert-imebridge-null-check.patch

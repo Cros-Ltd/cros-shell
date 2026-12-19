@@ -1,0 +1,32 @@
+diff --git a/ash/quick_insert/quick_insert_caps_lock_bubble_controller.cc b/ash/quick_insert/quick_insert_caps_lock_bubble_controller.cc
+index ce690d4828..c22899a45c 100644
+--- a/ash/quick_insert/quick_insert_caps_lock_bubble_controller.cc
++++ b/ash/quick_insert/quick_insert_caps_lock_bubble_controller.cc
+@@ -38,6 +38,11 @@ gfx::NativeView GetParentView() {
+ }
+ 
+ ui::TextInputClient* GetFocusedTextInputClient() {
++  // IMEBridge may not exist yet (no IME initialized this session): the
++  // caps-lock bubble must not dereference it blindly.
++  if (!IMEBridge::Get() || !IMEBridge::Get()->GetInputContextHandler()) {
++    return nullptr;
++  }
+   const ui::InputMethod* input_method =
+       IMEBridge::Get()->GetInputContextHandler()->GetInputMethod();
+   if (!input_method || !input_method->GetTextInputClient()) {
+diff --git a/ash/quick_insert/quick_insert_controller.cc b/ash/quick_insert/quick_insert_controller.cc
+index f230b177e3..995cc86b68 100644
+--- a/ash/quick_insert/quick_insert_controller.cc
++++ b/ash/quick_insert/quick_insert_controller.cc
+@@ -101,6 +101,11 @@ constexpr std::string_view kSupportUrl =
+     "https://support.google.com/chromebook?p=dugong";
+ 
+ ui::TextInputClient* GetFocusedTextInputClient() {
++  // IMEBridge may not exist yet (no IME initialized this session): the
++  // quick insert bubble must not dereference it blindly.
++  if (!IMEBridge::Get() || !IMEBridge::Get()->GetInputContextHandler()) {
++    return nullptr;
++  }
+   const ui::InputMethod* input_method =
+       IMEBridge::Get()->GetInputContextHandler()->GetInputMethod();
+   if (!input_method || !input_method->GetTextInputClient()) {
