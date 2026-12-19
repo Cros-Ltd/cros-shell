@@ -456,3 +456,11 @@ Search sem IME inicializado — `GetFocusedTextInputClient` (cópias em
 nulo; SEGV_MAPERR no desktop, antes de qualquer campo de texto
 focar. Null-check nos dois sítios. Incidental à verificação do
 item B (launcher por teclado). Posição em SERIES: fim.
+Feito: `cros/0034` (novo, sem original): drop interno no shell do
+Files — `aurade/0154` só exportava drag para outras janelas; sem
+handler de drop, arrastar para uma pasta na mesma janela não movia
+nada. `FileList` ganha dragover/dragleave/drop/dragend sobre linhas
+de pasta (marker `fs/tag`, highlight, `dropEffect=move`) e a opção
+`onDropOnFolder`; o shell move via `runIo('move', …)` existente
+(mesmo caminho do Ctrl+X/colar), com guarda de volume read-only.
+Posição em SERIES: fim.

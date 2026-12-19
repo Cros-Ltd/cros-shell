@@ -1,0 +1,137 @@
+diff --git a/ui/file_manager/file_manager/cros/ui/file_list.ts b/ui/file_manager/file_manager/cros/ui/file_list.ts
+index ba6e7d4044..750ba83c78 100644
+--- a/ui/file_manager/file_manager/cros/ui/file_list.ts
++++ b/ui/file_manager/file_manager/cros/ui/file_list.ts
+@@ -30,6 +30,13 @@ export interface FileListOptions {
+   readonly onDelete?: () => void;
+   readonly onRename?: () => void;
+   readonly onNewFolder?: () => void;
++  /**
++   * A drag from this list (or another Cros Files window) dropped onto a
++   * folder row: move `sources` into `folderKey`. Internal drops only;
++   * drops onto files are ignored.
++   */
++  readonly onDropOnFolder?: (
++      folderKey: FileKey, sources: readonly FileKey[]) => void;
+   /**
+    * The window actually on screen changed. Metadata is fetched against
+    * this rather than against the directory, because a directory of a
+@@ -103,6 +110,10 @@ export class FileList {
+     this.viewport.addEventListener('click', this.onClick);
+     this.viewport.addEventListener('dblclick', this.onDoubleClick);
+     this.viewport.addEventListener('dragstart', this.onDragStart);
++    this.viewport.addEventListener('dragover', this.onDragOver);
++    this.viewport.addEventListener('dragleave', this.onDragLeave);
++    this.viewport.addEventListener('drop', this.onDrop);
++    this.viewport.addEventListener('dragend', this.onDragEnd);
+   }
+ 
+   /**
+@@ -455,6 +466,74 @@ export class FileList {
+     transfer.setData('fs/effectallowed', 'copyMove');
+   };
+ 
++  private rowFromEvent(event: DragEvent): HTMLElement|null {
++    return (event.target as HTMLElement|null)?.closest?.('.cros-row') ?? null;
++  }
++
++  private clearDropHighlight(): void {
++    for (const row of this.viewport.querySelectorAll(
++             '.cros-row[data-drop-target]')) {
++      delete (row as HTMLElement).dataset['dropTarget'];
++      (row as HTMLElement).style.outline = '';
++    }
++  }
++
++  // In dragover the payload itself is protected, but its `types` list is
++  // not: our own drags (including from another Cros Files window) carry
++  // the fs/tag marker onDragStart writes.
++  private isOwnDrag(event: DragEvent): boolean {
++    return event.dataTransfer?.types.includes('fs/tag') ?? false;
++  }
++
++  private onDragOver = (event: DragEvent): void => {
++    const index = this.indexFromEvent(event);
++    const entry = this.entries[index];
++    if (!entry?.isDirectory || !this.isOwnDrag(event)) {
++      this.clearDropHighlight();
++      return;
++    }
++    event.preventDefault();
++    if (event.dataTransfer) {
++      event.dataTransfer.dropEffect = 'move';
++    }
++    const row = this.rowFromEvent(event);
++    if (row && !row.dataset['dropTarget']) {
++      this.clearDropHighlight();
++      row.dataset['dropTarget'] = 'true';
++      row.style.outline = '2px solid var(--cros-accent)';
++      row.style.outlineOffset = '-2px';
++    }
++  };
++
++  private onDragLeave = (event: DragEvent): void => {
++    if (!this.viewport.contains(event.relatedTarget as Node|null)) {
++      this.clearDropHighlight();
++    }
++  };
++
++  private onDragEnd = (): void => {
++    this.clearDropHighlight();
++  };
++
++  private onDrop = (event: DragEvent): void => {
++    const index = this.indexFromEvent(event);
++    const entry = this.entries[index];
++    const transfer = event.dataTransfer;
++    this.clearDropHighlight();
++    if (!entry?.isDirectory || !transfer || !this.isOwnDrag(event)) {
++      return;
++    }
++    event.preventDefault();
++    event.stopPropagation();
++    const sources = transfer.getData('fs/sources')
++                        .split('\n')
++                        .filter(key => key.length > 0) as FileKey[];
++    if (!sources.length || sources.includes(entry.key)) {
++      return;
++    }
++    this.options.onDropOnFolder?.(entry.key, sources);
++  };
++
+   destroy(): void {
+     if (this.frame) {
+       cancelAnimationFrame(this.frame);
+diff --git a/ui/file_manager/file_manager/cros/ui/shell.ts b/ui/file_manager/file_manager/cros/ui/shell.ts
+index c46ef8325a..13debbbee8 100644
+--- a/ui/file_manager/file_manager/cros/ui/shell.ts
++++ b/ui/file_manager/file_manager/cros/ui/shell.ts
+@@ -133,6 +133,8 @@ export class FilesShell {
+       onDelete: () => void this.trashSelection(),
+       onRename: () => void this.renameSelection(),
+       onNewFolder: () => void this.newEntry(true),
++      onDropOnFolder: (folderKey, sources) =>
++          void this.dropOnFolder(folderKey, sources),
+     });
+     this.status = new StatusBar(main);
+ 
+@@ -368,6 +370,19 @@ export class FilesShell {
+     await this.runIo(moving ? 'move' : 'copy', held.keys, destination);
+   }
+ 
++  /** A drag dropped on a folder row: move the dragged keys into it. */
++  private async dropOnFolder(
++      folderKey: FileKey, sources: readonly FileKey[]): Promise<void> {
++    if (!sources.length) {
++      return;
++    }
++    if (this.currentVolume()?.readOnly === true) {
++      this.say('That folder is read only.');
++      return;
++    }
++    await this.runIo('move', sources, folderKey);
++  }
++
+   private async trashSelection(): Promise<void> {
+     const keys = [...this.list.selectedKeys()];
+     if (!keys.length) {
