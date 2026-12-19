@@ -464,3 +464,12 @@ de pasta (marker `fs/tag`, highlight, `dropEffect=move`) e a opção
 `onDropOnFolder`; o shell move via `runIo('move', …)` existente
 (mesmo caminho do Ctrl+X/colar), com guarda de volume read-only.
 Posição em SERIES: fim.
+Removido no L6b: `aurade/0076`–`0089` (o redesenho do Files: CSS da
+shell, árvore `cros/` inteira 0077–0087, a montagem `#cros-shell` sobre
+a stock em 0088 e o CSP loopback do serviço em 0089), `aurade/0154`
+(drag-out das linhas do redesenho), `cros/0028` (write-ops do backend
+do redesenho) e `cros/0034` (drop interno do redesenho). Files volta a
+ser a UI stock do Chromium 160 com as melhorias `aurade/0039`–`0075`
+visíveis; volumes locais (`aurade/0013`, `cros/0022`, `cros/0029`)
+intactos. Os arquivos dos patches saíram do repo (histórico git
+preserva); as linhas completas seguem em `Labs/aurade/patches/`.
