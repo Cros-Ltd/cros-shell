@@ -1,0 +1,25 @@
+diff --git a/chrome/browser/ash/file_manager/volume_manager.cc b/chrome/browser/ash/file_manager/volume_manager.cc
+index 70a752cdf3..703a8962b6 100644
+--- a/chrome/browser/ash/file_manager/volume_manager.cc
++++ b/chrome/browser/ash/file_manager/volume_manager.cc
+@@ -12,6 +12,7 @@
+ #include "base/base64url.h"
+ #include "base/check_deref.h"
+ #include "base/check_is_test.h"
++#include "base/command_line.h"
+ #include "base/containers/span.h"
+ #include "base/feature_list.h"
+ #include "base/files/file_path.h"
+@@ -338,7 +339,11 @@ void VolumeManager::Initialize() {
+   // profile service creation, because downstream Files observers can touch
+   // local path metadata and Chromium disallows blocking work in that startup
+   // scope.
+-  if (!base::SysInfo::IsRunningOnChromeOS()) {
++  // Note: no !IsRunningOnChromeOS() check. The runtime is forced true in
++  // this build, so the session switch alone selects local-account mode.
++  constexpr char kCrosLocalAccountsSwitch[] = "cros-enable-local-accounts";
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
++          kCrosLocalAccountsSwitch)) {
+     content::GetUIThreadTaskRunner({})->PostTask(
+         FROM_HERE,
+         base::BindOnce(&VolumeManager::RegisterCrosLocalRootVolumes,

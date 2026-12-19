@@ -152,3 +152,5 @@ cros/0023-evdev-mouse-wheel-scroll.patch
 cros/0025-accelerators-overview-top-row.patch
 cros/0026-hide-store-browser-xdg-open.patch
 cros/0027-local-account-display-name.patch
+cros/0028-files-shell-write-ops.patch
+cros/0029-files-local-root-volumes-gate.patch

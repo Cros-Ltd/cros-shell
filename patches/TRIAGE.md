@@ -409,3 +409,21 @@ id interno USER@local.cros segue intacto. Cobre login/lock/quick
 settings/Settings (todos leem `User::GetDisplayName`); in-memory,
 então GECOS novo aparece no próximo login. Posição em SERIES: fim
 (após `aurade/0001`, único toque prévio).
+## Bluebird pilot round 3 (device: Chromebook Bluebird, Void glibc+runit)
+
+Feito: `cros/0028` (novo, sem original): escrita no Files shell —
+verbos de porta `createFile`/`createDirectory`/`rename`
+(exclusivos: nome tomado devolve `already-exists`, código novo) com
+implementações mock + `ChromeOsBackend` + fake e casos de contrato
+`mutate` (oito, ambos os backends); shell ganha botões New file/New
+folder, diálogo de nome, clipboard (Ctrl+C/X/V), Delete para o trash,
+F2 rename, Enter/duplo-clique abrindo com a task padrão; volumes
+read-only desabilitam a criação. Copy/move/paste reutilizam o
+`startIo` existente (sem verbo novo). Posição em SERIES: fim (após
+`aurade/0088`, dono do shell).
+Feito: `cros/0029` (novo, sem original): volumes `local_root`
+ligados — `RegisterCrosLocalRootVolumes` estava morto-gated em
+`!IsRunningOnChromeOS()` (runtime forçado true pelo NEO 0014); o
+switch `--cros-enable-local-accounts` sozinho seleciona o modo
+local agora, então Computer/Home/Desktop/... montam. Posição em
+SERIES: fim (após `aurade/0013` + `cros/0022`, toques prévios).
