@@ -1,10 +1,10 @@
-# Cros Ash — GN args comuns a todos os sabores.
-# Base: Labs/neo-lacros/aur-chromium-ash-de/PKGBUILD (_gn_args), SEM os
-# tiers prebuilt/stub (compilamos tudo do fonte); complementos do
-# PKGBUILD companion documentado em cros-docs/build-notes.md.
-# Concatenado pelo build.sh
-# (args.common.gn + args.<flavor>.gn + extras do ambiente nix).
-# Cada arg abaixo foi verificado contra declare_args do tree 160.0.8177.0.
+# Cros Ash — GN args shared by all flavors.
+# Base: Labs/neo-lacros/aur-chromium-ash-de/PKGBUILD (_gn_args), WITHOUT the
+# prebuilt/stub tiers (we compile everything from source); add-ons from the
+# companion PKGBUILD documented in cros-docs/build-notes.md.
+# Concatenated by build.sh
+# (args.common.gn + args.<flavor>.gn + extras from the nix environment).
+# Each arg below was checked against declare_args in the 160.0.8177.0 tree.
 target_os = "chromeos"
 target_cpu = "x64"
 is_debug = false
@@ -26,18 +26,18 @@ use_official_google_api_keys = false
 rtc_use_pipewire = true
 rtc_link_pipewire = true
 ozone_platform_wayland = true
-# GBM do Mesa do sistema, não o minigbm bundled: com target_os="chromeos" o
-# is_linux é falso e third_party/minigbm/BUILD.gn cai no default
-# use_system_minigbm = is_linux && !is_castos → bundled SEM backend de driver
-# (use_intel_minigbm etc. todos falsos) → GPU process loope crashando em
-# "Couldn't create Gbm Device". DE Linux genérico usa o GBM do sistema
+# System Mesa GBM, not the bundled minigbm: with target_os="chromeos", the
+# is_linux is false and third_party/minigbm/BUILD.gn falls back to the default
+# use_system_minigbm = is_linux && !is_castos → bundled WITHOUT a driver backend
+# (use_intel_minigbm etc. all false) → GPU process loops and crashes with
+# "Couldn't create Gbm Device". A generic Linux DE uses the system GBM
 # (Intel, AMD, nouveau, virtio).
 use_system_minigbm = true
-# Touchpads via libinput (freedesktop), não o gestures daemon do ChromeOS:
-# com is_chromeos_device=false o use_evdev_gestures cai p/ false e o evdev
-# stack do Ash fica sem conversor de touchpad (só o fallback
-# EventConverterEvdevImpl, que não entende o protocolo MT) → touchpad morto.
-# use_libinput=true (build/config/chromeos/args.gni) compila o
-# LibInputEventConverter; a sessão passa --enable-features=LibinputHandleTouchpad
-# (bin/cros-shell) p/ EventDeviceInfo::UseLibinput() valer p/ todo touchpad.
+# Touchpads via libinput (freedesktop), not the ChromeOS gestures daemon:
+# with is_chromeos_device=false, use_evdev_gestures falls back to false and the evdev
+# stack in Ash has no touchpad converter (only the fallback
+# EventConverterEvdevImpl, which does not understand the MT protocol) → dead touchpad.
+# use_libinput=true (build/config/chromeos/args.gni) builds the
+# LibInputEventConverter; the session passes --enable-features=LibinputHandleTouchpad
+# (bin/cros-shell) so that EventDeviceInfo::UseLibinput() applies to every touchpad.
 use_libinput = true

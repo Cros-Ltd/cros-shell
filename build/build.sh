@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# build.sh <glibc|musl> <srcdir> <outdir> — build completo do Cros Ash do fonte.
-# Rode dentro de: nix-shell build/shell.nix (a partir da raiz do cros-shell).
-# Não aplica patches: exige a série da Task 3 já aplicada sobre cros-baseline
-# (verifica os commits "series: <patch>" em ordem, tolerante a commits extras).
-# Toolchain: clang+rust pré-compilados do próprio Chromium (update.py/
-# update_rust.py, idempotentes); flags do nix (headers/libs) entram via um
-# toolchain GN custom gerado em <srcdir>/build/cros_nix/BUILD.gn.
+# build.sh <glibc|musl> <srcdir> <outdir> — full build of Cros Ash from source.
+# Run inside: nix-shell build/shell.nix (from the cros-shell root).
+# Does not apply patches: the Task 3 series must already be applied on cros-baseline
+# (checks the "series: <patch>" commits in order; extra commits are allowed).
+# Toolchain: Chromium's own prebuilt clang+rust (update.py/
+# update_rust.py, idempotent); nix flags (headers/libs) come in through a
+# custom GN toolchain generated at <srcdir>/build/cros_nix/BUILD.gn.
 set -euo pipefail
 
-usage() { echo "uso: $0 <glibc|musl> <srcdir> <outdir>" >&2; exit 2; }
+usage() { echo "usage: $0 <glibc|musl> <srcdir> <outdir>" >&2; exit 2; }
 [ "$#" -eq 3 ] || usage
 flavor="$1"; srcdir="$2"; outdir="$3"
 
@@ -17,21 +17,21 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 case "$flavor" in
   glibc) ;;
-  musl) echo "musl é pós-MVP (Task 4 Step 4); nada a fazer." >&2; exit 2 ;;
+  musl) echo "musl is post-MVP (Task 4 Step 4); nothing to do." >&2; exit 2 ;;
   *) usage ;;
 esac
 
-[ "${CROS_NIX_SHELL:-}" = "1" ] || { echo "rode dentro de: nix-shell build/shell.nix" >&2; exit 2; }
-[ -d "${srcdir}/.git" ] || { echo "${srcdir} não é repo git (rode tools/fetch-src.sh)" >&2; exit 2; }
+[ "${CROS_NIX_SHELL:-}" = "1" ] || { echo "run inside: nix-shell build/shell.nix" >&2; exit 2; }
+[ -d "${srcdir}/.git" ] || { echo "${srcdir} is not a git repo (run tools/fetch-src.sh)" >&2; exit 2; }
 case "$outdir" in /*) ;; *) outdir="$(pwd)/${outdir}" ;; esac
-[ -e "$outdir" ] && [ ! -d "$outdir" ] && { echo "${outdir} existe e não é dir" >&2; exit 2; }
+[ -e "$outdir" ] && [ ! -d "$outdir" ] && { echo "${outdir} exists and is not a directory" >&2; exit 2; }
 
 SERIES="${REPO_ROOT}/patches/SERIES"
 [ "$flavor" = "musl" ] && SERIES="${REPO_ROOT}/patches/SERIES.musl"
 
-echo "==> [1/6] verificando série aplicada em ${srcdir}"
+echo "==> [1/6] checking the applied series in ${srcdir}"
 git -C "$srcdir" rev-parse --verify --quiet cros-baseline >/dev/null \
-  || { echo "tag cros-baseline ausente em ${srcdir} (rode tools/fetch-src.sh)" >&2; exit 1; }
+  || { echo "tag cros-baseline missing in ${srcdir} (run tools/fetch-src.sh)" >&2; exit 1; }
 mapfile -t subjects < <(git -C "$srcdir" log --format=%s --reverse cros-baseline..HEAD)
 n=0; i=0
 while IFS= read -r line || [ -n "$line" ]; do
@@ -42,16 +42,16 @@ while IFS= read -r line || [ -n "$line" ]; do
     i=$((i + 1))
   done
   if [ "$found" -ne 1 ]; then
-    echo "patch NÃO aplicado: ${line} (rode tools/check-series.sh ${flavor} ${srcdir})" >&2
+    echo "patch NOT applied: ${line} (run tools/check-series.sh ${flavor} ${srcdir})" >&2
     exit 1
   fi
 done < "$SERIES"
-echo "    série ${flavor} aplicada (${n} patches)."
+echo "    ${flavor} series applied (${n} patches)."
 
-echo "==> [2/6] toolchain do Chromium (clang+rust pré-compilados)"
+echo "==> [2/6] Chromium toolchain (prebuilt clang+rust)"
 python3 "${srcdir}/tools/clang/scripts/update.py"
 python3 "${srcdir}/tools/rust/update_rust.py"
-# Hook gclient lastchange_commit_position_cros: o header não vem no lite.
+# gclient lastchange_commit_position_cros hook: the header is not in the lite tarball.
 if [ ! -f "${srcdir}/build/util/LASTCHANGE_commit_position.h" ]; then
   python3 - "$srcdir" <<'PYEOF'
 import os, sys
@@ -83,7 +83,7 @@ print("    LASTCHANGE_commit_position.h: IS_MAIN=%s NUMBER=%s"
       % ("1" if ref == "refs/heads/main" else "0", num))
 PYEOF
 fi
-echo "==> [2b/6] arquivos removidos do tarball lite (resto do pin)"
+echo "==> [2b/6] files removed from the lite tarball (rest of the pin)"
 python3 - "$srcdir" "${REPO_ROOT}/build/lite-restore.sha256" \
   "$(tr -d '[:space:]' < "${REPO_ROOT}/pins/chromium.version")" <<'PYEOF'
 import hashlib, os, sys, urllib.request
@@ -106,9 +106,9 @@ def ok(sha, rel):
     return h.hexdigest() == sha
 missing = [(sha, rel, src) for sha, rel, src in entries if not ok(sha, rel)]
 if not missing:
-    print("    lite-restore íntegro (%d arquivos)." % len(entries))
+    print("    lite-restore intact (%d files)." % len(entries))
 else:
-    print("    baixando %d arquivos ..." % len(missing))
+    print("    downloading %d files ..." % len(missing))
     for sha, rel, src in missing:
         print("      %s" % rel)
         if src == "chromium":
@@ -122,11 +122,11 @@ else:
         with urllib.request.urlopen(req, timeout=180) as r, open(p, "wb") as f:
             f.write(r.read())
         if not ok(sha, rel):
-            sys.exit("sha mismatch após download: %s" % rel)
-    print("    lite-restore completo (%d arquivos)." % len(entries))
+            sys.exit("sha mismatch after download: %s" % rel)
+    print("    lite-restore complete (%d files)." % len(entries))
 PYEOF
 
-echo "==> [3/6] node/python/go/java do nix nos caminhos esperados pelo build"
+echo "==> [3/6] nix node/python/go/java at the paths the build expects"
 link_tool() {
   local dst="${srcdir}/$1" bin="$2"
   if [ ! -x "$dst" ]; then mkdir -p "$(dirname "$dst")"; ln -sf "$(command -v "$bin")" "$dst"; fi
@@ -134,12 +134,13 @@ link_tool() {
 link_tool third_party/cpython3/host/bin/python3 python3
 link_tool third_party/dawn/tools/golang/linux-amd64/bin/go go
 link_tool third_party/jdk/current/bin/java java
-# node: versão exata exigida por third_party/node/check_version.js (não serve
-# o do nix); baixa o tarball oficial e confere contra o SHASUMS256 do nodejs.org.
+# node: the exact version required by third_party/node/check_version.js (the nix
+# one is not accepted); downloads the official tarball and checks it against the
+# nodejs.org SHASUMS256.
 _node_ver="$(grep -o 'NODE_VERSION="[^"]*"' "${srcdir}/third_party/node/update_node_binaries" | cut -d'"' -f2)"
 _node_bin="${srcdir}/third_party/node/linux/node-linux-x64/bin/node"
 if [ "$("$_node_bin" --version 2>/dev/null)" != "$_node_ver" ]; then
-  echo "    node ${_node_ver} de nodejs.org ..."
+  echo "    node ${_node_ver} from nodejs.org ..."
   _node_tmp="$(mktemp -d)"; trap 'rm -rf "$_node_tmp"' EXIT
   curl -sfL --max-time 120 -o "${_node_tmp}/SHASUMS256.txt" \
     "https://nodejs.org/dist/${_node_ver}/SHASUMS256.txt"
@@ -151,22 +152,22 @@ if [ "$("$_node_bin" --version 2>/dev/null)" != "$_node_ver" ]; then
   tar -xzf "${_node_tmp}/${_node_tgz}" --strip-components=2 -C "$(dirname "$_node_bin")" \
     "node-${_node_ver}-linux-x64/bin/node"
   rm -rf "$_node_tmp"; trap - EXIT
-  [ "$("$_node_bin" --version)" = "$_node_ver" ] || { echo "node pós-download divergente" >&2; exit 1; }
+  [ "$("$_node_bin" --version)" = "$_node_ver" ] || { echo "node mismatch after download" >&2; exit 1; }
 fi
 echo "    node: $($_node_bin --version)"
-# node_modules removidos do tarball lite (usados por scripts do build).
+# node_modules removed from the lite tarball (used by build scripts).
 if [ ! -f "${srcdir}/third_party/js_code_coverage/node_modules/argparse/argparse.js" ]; then
-  echo "    npm install em third_party/js_code_coverage ..."
+  echo "    npm install in third_party/js_code_coverage ..."
   (cd "${srcdir}/third_party/js_code_coverage" && npm install --no-bin-links --no-fund --ignore-scripts --omit=dev)
 fi
 
-echo "==> [4/6] toolchain GN custom com flags do nix"
+echo "==> [4/6] custom GN toolchain with nix flags"
 eval "$(python3 "${REPO_ROOT}/build/nix-flags.py")"
 export CROS_NIX_CFLAGS CROS_NIX_LDFLAGS
 echo "    crt/loader: ${CROS_NIX_CRT_DIR}"
-# Ferramentas libclang (bindgen, Crubit) re-invocam o clang fora da regra do
-# toolchain; o patch cros/0011 injeta os -isystem do CROS_NIX_CFLAGS nelas
-# via exec_script (o export acima alimenta o gn gen).
+# libclang tools (bindgen, Crubit) re-invoke clang outside the toolchain rule.
+# The cros/0011 patch injects the -isystem flags from CROS_NIX_CFLAGS into them
+# via exec_script (the export above feeds gn gen).
 mkdir -p "${srcdir}/build/cros_nix"
 CROS_NIX_CFLAGS="$CROS_NIX_CFLAGS" CROS_NIX_LDFLAGS="$CROS_NIX_LDFLAGS" \
   python3 - "${srcdir}/build/cros_nix/BUILD.gn" <<'PYEOF'
@@ -176,7 +177,7 @@ def gnq(s):
     return s.replace("\\", "\\\\").replace('"', '\\"')
 
 with open(sys.argv[1], "w") as f:
-    f.write('# GERADO por build.sh; não commitar (some no `git clean` do check-series).\n'
+    f.write('# Generated by build.sh; do not commit (git clean in check-series removes it).\n'
             'import("//build/toolchain/gcc_toolchain.gni")\n'
             'clang_toolchain("cros_nix_clang_x64") {\n'
             '  extra_cflags = "%s"\n' % gnq(os.environ["CROS_NIX_CFLAGS"]) +
@@ -193,11 +194,11 @@ echo "==> [5/6] args.gn"
 mkdir -p "$outdir"
 cat "${REPO_ROOT}/build/args.common.gn" "${REPO_ROOT}/build/args.${flavor}.gn" > "${outdir}/args.gn"
 echo "$srcdir" > "${outdir}/cros-src.txt"
-# v8 metagen usa o libclang do nix (llvm-libclang pré-compilado removido do lite).
+# v8 metagen uses the nix libclang (prebuilt llvm-libclang removed from the lite tarball).
 _metagen_so="$(nix eval --impure --raw --expr '(import <nixpkgs> {}).llvmPackages.libclang.lib.outPath' 2>/dev/null)/lib/libclang.so"
 _metagen_py="$(python3 -c 'import clang, os.path; print(os.path.dirname(os.path.dirname(os.path.abspath(clang.__file__))))')"
-[ -f "$_metagen_so" ] || { echo "libclang.so do nix não achado" >&2; exit 1; }
-[ -f "${_metagen_py}/clang/cindex.py" ] || { echo "bindings clang do nix não achados" >&2; exit 1; }
+[ -f "$_metagen_so" ] || { echo "nix libclang.so not found" >&2; exit 1; }
+[ -f "${_metagen_py}/clang/cindex.py" ] || { echo "nix clang bindings not found" >&2; exit 1; }
 {
   echo "v8_metagen_libclang_so = \"${_metagen_so}\""
   echo "v8_metagen_libclang_bindings_dir = \"${_metagen_py}\""
@@ -205,7 +206,7 @@ _metagen_py="$(python3 -c 'import clang, os.path; print(os.path.dirname(os.path.
 echo "    metagen: ${_metagen_so}"
 cat "${outdir}/args.gn"
 
-echo "==> preflight: hello-world com clang bundled + flags do nix"
+echo "==> preflight: hello-world with bundled clang + nix flags"
 CLANG_BIN="${srcdir}/third_party/llvm-build/Release+Asserts/bin/clang"
 probe="$(mktemp -d "${outdir}/probe.XXXXXX")"
 trap 'rm -rf "$probe"' EXIT
@@ -215,7 +216,7 @@ cflag_arr=("$@")
 eval "set -- $CROS_NIX_LDFLAGS"
 ldflag_arr=("$@")
 "$CLANG_BIN" "${cflag_arr[@]}" "${probe}/hello.c" -o "${probe}/hello" "${ldflag_arr[@]}"
-[ "$("${probe}/hello")" = "probe-ok" ] || { echo "preflight FALHOU" >&2; exit 1; }
+[ "$("${probe}/hello")" = "probe-ok" ] || { echo "preflight FAILED" >&2; exit 1; }
 echo "    preflight OK."
 trap - EXIT
 rm -rf "$probe"

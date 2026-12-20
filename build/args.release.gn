@@ -1,20 +1,20 @@
-# Cros Ash — release portátil glibc (Task 4 follow-up).
-# Arquivo COMPLETO (usado direto pelo build-release.sh, sem concatenação).
-# Derivado de args.common.gn + args.glibc.gn, com:
-#   is_component_build=false  → binário chrome único (não-component).
-#   use_sysroot=true          → sysroot bullseye do Chromium (glibc 2.31,
-#                                interpretador /lib64/ld-linux-x86-64.so.2).
-#   SEM custom_toolchain/host_toolchain (toolchain clang padrão + sysroot).
-#   SEM paths nix (v8 metagen usa os defaults do tree).
-#   use_system_libffi=false   → libffi estática (ffi_pic, default upstream no
-#                                linux; evita DT_NEEDED libffi.so.7 do sysroot,
-#                                que não existe nas distros atuais).
-# Mantidos: target_os="chromeos", use_libseat, ozone wayland (+drm, default no
+# Cros Ash — portable glibc release (Task 4 follow-up).
+# Complete file (used directly by build-release.sh, not concatenated).
+# Derived from args.common.gn + args.glibc.gn, with:
+#   is_component_build=false  → single chrome binary (non-component).
+#   use_sysroot=true          → Chromium's bullseye sysroot (glibc 2.31,
+#                                interpreter /lib64/ld-linux-x86-64.so.2).
+#   NO custom_toolchain/host_toolchain (default clang toolchain + sysroot).
+#   NO nix paths (v8 metagen uses the tree defaults).
+#   use_system_libffi=false   → static libffi (ffi_pic, upstream default on
+#                                linux; avoids DT_NEEDED libffi.so.7 from the sysroot,
+#                                which current distros do not ship).
+# Kept: target_os="chromeos", use_libseat, ozone wayland (+drm, default on
 # target chromeos), rtc pipewire, symbol_level=0, chrome_pgo_phase=0.
-# Cada arg abaixo foi verificado contra declare_args do tree 160.0.8177.0
-# (use_libseat vem do patch cros/0010 em build/config/ozone.gni).
-# use_libinput (build/config/chromeos/args.gni): touchpads via libinput, não
-# o gestures daemon (use_evdev_gestures=false aqui); ver args.common.gn.
+# Each arg below was checked against declare_args in the 160.0.8177.0 tree
+# (use_libseat comes from patch cros/0010 in build/config/ozone.gni).
+# use_libinput (build/config/chromeos/args.gni): touchpads via libinput, not
+# the gestures daemon (use_evdev_gestures=false here); see args.common.gn.
 target_os = "chromeos"
 target_cpu = "x64"
 is_debug = false
@@ -39,12 +39,12 @@ ozone_platform_wayland = true
 use_sysroot = true
 use_libseat = true
 use_system_libffi = false
-# GBM do Mesa do sistema, não o minigbm bundled: com target_os="chromeos" o
-# is_linux é falso e third_party/minigbm/BUILD.gn cai no default
-# use_system_minigbm = is_linux && !is_castos → bundled SEM backend de driver
-# (use_intel_minigbm etc. todos falsos) → GPU process loope crashando em
-# "Couldn't create Gbm Device". DE Linux genérico usa o GBM do sistema
-# (Intel, AMD, nouveau, virtio). gbm.h/libgbm.so/gbm.pc já vêm no sysroot
-# bullseye (Mesa 20.3.5), sem injeção extra.
+# System Mesa GBM, not the bundled minigbm: with target_os="chromeos", the
+# is_linux is false and third_party/minigbm/BUILD.gn falls back to the default
+# use_system_minigbm = is_linux && !is_castos → bundled WITHOUT a driver backend
+# (use_intel_minigbm etc. all false) → GPU process loops and crashes with
+# "Couldn't create Gbm Device". A generic Linux DE uses the system GBM
+# (Intel, AMD, nouveau, virtio). gbm.h/libgbm.so/gbm.pc already come in the sysroot
+# bullseye (Mesa 20.3.5), with no extra injection.
 use_system_minigbm = true
 use_libinput = true

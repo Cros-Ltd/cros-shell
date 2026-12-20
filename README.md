@@ -11,7 +11,7 @@ automatic upstream security fixes; see the
 [roadmap](https://github.com/Cros-Ltd/cros-docs/blob/main/ROADMAP.md) for
 what works and what is missing.
 
-- Install: [cros-docs install guides](https://github.com/Cros-Ltd/cros-docs/blob/main/install/sistema-minimo.md)
+- Install: [cros-docs install guides](https://github.com/Cros-Ltd/cros-docs/blob/main/install/minimal-system.md)
 - Build and contribute: [CONTRIBUTING.md](CONTRIBUTING.md) ·
   [build process](https://github.com/Cros-Ltd/cros-docs/blob/main/build-process.md)
 - Issues: [bug reports](https://github.com/Cros-Ltd/cros-shell/issues/new?template=bug_report.yml) ·

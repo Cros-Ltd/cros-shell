@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# build-release.sh <srcdir> <outdir> [--gen-only] — release portátil glibc.
-# Binário chrome único (is_component_build=false) contra o sysroot bullseye
-# do Chromium (glibc 2.31, loader /lib64/ld-linux-x86-64.so.2), sem toolchain
-# custom, sem paths /nix. Usado pelo empacotamento (Tasks 7–9).
+# build-release.sh <srcdir> <outdir> [--gen-only] — portable glibc release.
+# Single chrome binary (is_component_build=false) against the bullseye sysroot
+# of Chromium (glibc 2.31, loader /lib64/ld-linux-x86-64.so.2), no custom toolchain,
+# no /nix paths. Used by packaging (Tasks 7–9).
 #
-# Distrobox-aware: rode no HOST; o script re-executa a si mesmo dentro do
-# container ${CROS_RELEASE_CONTAINER:-cros-build} (ubuntu:24.04). Tudo abaixo
-# do [1/7] roda DENTRO do container. Re-rodar é idempotente (passadas -k 0).
-# Não aplica patches: exige a série da Task 3 já aplicada sobre cros-baseline
-# (aceita "series:" ou o "cros-fix:" equivalente no topo do src).
+# Distrobox-aware: run on the HOST; the script re-executes itself inside the
+# container ${CROS_RELEASE_CONTAINER:-cros-build} (ubuntu:24.04). Everything below
+# [1/7] runs INSIDE the container. Re-running is idempotent (passes -k 0).
+# Does not apply patches: the Task 3 series must already be applied on cros-baseline
+# (accepts "series:" or the equivalent "cros-fix:" at the top of src).
 set -euo pipefail
 
-usage() { echo "uso: $0 <srcdir> <outdir> [--gen-only]" >&2; exit 2; }
+usage() { echo "usage: $0 <srcdir> <outdir> [--gen-only]" >&2; exit 2; }
 [ "$#" -ge 2 ] && [ "$#" -le 3 ] || usage
 srcdir="$1"; outdir="$2"; gen_only=0
 [ "${3:-}" = "--gen-only" ] && gen_only=1
@@ -23,33 +23,33 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 if [ "${CROS_RELEASE_INNER:-}" != "1" ]; then
   container="${CROS_RELEASE_CONTAINER:-cros-build}"
-  # Retry: `distrobox list` pode falhar sob lock do storage do podman quando
-  # outro container opera em paralelo. Sem -q no grep: com pipefail, o -q
-  # fecha o pipe antes do `list` (lento) terminar → SIGPIPE → falso "ausente".
+  # Retry: `distrobox list` can fail while podman's storage is locked, when
+  # another container runs in parallel. No -q on grep: with pipefail, -q
+  # closes the pipe before the slow `list` finishes → SIGPIPE → false "missing".
   for _try in 1 2 3 4; do
     distrobox list 2>/dev/null | grep "[[:space:]]${container}[[:space:]]" >/dev/null && break
     [ "$_try" = 4 ] && {
-      echo "container '${container}' ausente; crie com (shim exigido neste host):" >&2
+      echo "container '${container}' missing; create it with (shim required on this host):" >&2
       echo "  DBX_CONTAINER_MANAGER=\"\$HOME/.local/bin/podman-distrobox-shim\" \\" >&2
       echo "    distrobox create -n ${container} -i docker.io/library/ubuntu:24.04 -Y" >&2
       exit 2
     }
     sleep 5
   done
-  echo "==> re-executando dentro do distrobox ${container}"
+  echo "==> re-executing inside distrobox ${container}"
   exec distrobox enter "$container" -- \
     env CROS_RELEASE_INNER=1 "CROS_RELEASE_JOBS=${CROS_RELEASE_JOBS:-16}" \
     "$SCRIPT_ABS" "$@"
 fi
 
 JOBS="${CROS_RELEASE_JOBS:-16}"
-[ -d "${srcdir}/.git" ] || { echo "${srcdir} não é repo git (rode tools/fetch-src.sh)" >&2; exit 2; }
+[ -d "${srcdir}/.git" ] || { echo "${srcdir} is not a git repo (run tools/fetch-src.sh)" >&2; exit 2; }
 case "$outdir" in /*) ;; *) outdir="$(pwd)/${outdir}" ;; esac
-[ -e "$outdir" ] && [ ! -d "$outdir" ] && { echo "${outdir} existe e não é dir" >&2; exit 2; }
+[ -e "$outdir" ] && [ ! -d "$outdir" ] && { echo "${outdir} exists and is not a directory" >&2; exit 2; }
 SERIES="${REPO_ROOT}/patches/SERIES"
 
-echo "==> [0/7] bootstrap mínimo do container (git, file)"
-sudo -n true 2>/dev/null || { echo "sem sudo passwordless no container" >&2; exit 2; }
+echo "==> [0/7] minimal container bootstrap (git, file)"
+sudo -n true 2>/dev/null || { echo "no passwordless sudo in the container" >&2; exit 2; }
 need=""
 command -v git >/dev/null || need="$need git"
 command -v file >/dev/null || need="$need file"
@@ -57,13 +57,13 @@ if [ -n "$need" ]; then
   sudo apt-get update && sudo apt-get install -y $need
 fi
 
-echo "==> [1/7] verificando série aplicada em ${srcdir}"
+echo "==> [1/7] checking the applied series in ${srcdir}"
 git -C "$srcdir" rev-parse --verify --quiet cros-baseline >/dev/null \
-  || { echo "tag cros-baseline ausente em ${srcdir} (rode tools/fetch-src.sh)" >&2; exit 1; }
+  || { echo "tag cros-baseline missing in ${srcdir} (run tools/fetch-src.sh)" >&2; exit 1; }
 mapfile -t subjects < <(git -C "$srcdir" log --format=%s --reverse cros-baseline..HEAD)
-# Presença (sem ordem): os cros-fix ficam agrupados no topo, fora da ordem da
-# SERIES, então o ponteiro ordenado do build.sh não serve aqui. A equivalência
-# de conteúdo com fresh-apply da SERIES foi validada no t4-build.
+# Presence only (no order): the cros-fix commits are grouped at the top, outside the
+# SERIES order, so the ordered pointer in build.sh does not work here. Content
+# equivalence with a fresh apply of the SERIES was checked in t4-build.
 n=0
 while IFS= read -r line || [ -n "$line" ]; do
   case "$line" in ''|'#'*) continue ;; esac
@@ -76,24 +76,24 @@ while IFS= read -r line || [ -n "$line" ]; do
     fi
   done
   if [ "$found" -ne 1 ]; then
-    echo "patch NÃO aplicado: ${line} (rode tools/check-series.sh glibc ${srcdir})" >&2
+    echo "patch NOT applied: ${line} (run tools/check-series.sh glibc ${srcdir})" >&2
     exit 1
   fi
 done < "$SERIES"
-echo "    série release aplicada (${n} patches)."
+echo "    release series applied (${n} patches)."
 
-echo "==> [2/7] deps de build do Chromium (apt, no container)"
+echo "==> [2/7] Chromium build deps (apt, in the container)"
 "${srcdir}/build/install-build-deps.sh" \
   --no-prompt --no-chromeos-fonts --no-arm --no-nacl
 
-echo "==> [3/7] toolchain do Chromium (clang+rust pré-compilados)"
+echo "==> [3/7] Chromium toolchain (prebuilt clang+rust)"
 python3 "${srcdir}/tools/clang/scripts/update.py"
 python3 "${srcdir}/tools/rust/update_rust.py"
-# third_party/llvm-libclang: pacote pré-compilado (libclang.so + bindings
-# python p/ o v8 metagen) removido do tarball lite; restaurado do GCS oficial
-# (bucket/objeto/sha copiados do DEPS do pin 160.0.8177.0).
+# third_party/llvm-libclang: prebuilt package (libclang.so + python bindings
+# for the v8 metagen) removed from the lite tarball; restored from the official GCS
+# (bucket, object and sha copied from the DEPS of the 160.0.8177.0 pin).
 if [ ! -f "${srcdir}/third_party/llvm-libclang/bindings/python/clang/cindex.py" ]; then
-  echo "    llvm-libclang do GCS ..."
+  echo "    llvm-libclang from GCS ..."
   _lc_obj="Linux_x64/rust-libclang-96a18bf5ffa2b24f9cf3d1c731a9eb121c1acad9-5-llvmorg-24-init-17044-gc3223914.tar.xz"
   _lc_sha="bdfa70274badca548d73b95f353ebc6451c96c6ada1e561c6da880f857f21bb6"
   _lc_tmp="$(mktemp -d)"; trap 'rm -rf "$_lc_tmp"' EXIT
@@ -104,7 +104,7 @@ if [ ! -f "${srcdir}/third_party/llvm-libclang/bindings/python/clang/cindex.py" 
   tar -xJf "${_lc_tmp}/libclang.tar.xz" -C "${srcdir}/third_party/llvm-libclang"
   rm -rf "$_lc_tmp"; trap - EXIT
   [ -f "${srcdir}/third_party/llvm-libclang/bindings/python/clang/cindex.py" ] \
-    || { echo "llvm-libclang pós-download divergente" >&2; exit 1; }
+    || { echo "llvm-libclang mismatch after download" >&2; exit 1; }
 fi
 echo "    llvm-libclang OK."
 if [ ! -f "${srcdir}/build/util/LASTCHANGE_commit_position.h" ]; then
@@ -139,7 +139,7 @@ print("    LASTCHANGE_commit_position.h: IS_MAIN=%s NUMBER=%s"
 PYEOF
 fi
 
-echo "==> [4/7] arquivos removidos do tarball lite (resto do pin)"
+echo "==> [4/7] files removed from the lite tarball (rest of the pin)"
 python3 - "$srcdir" "${REPO_ROOT}/build/lite-restore.sha256" \
   "$(tr -d '[:space:]' < "${REPO_ROOT}/pins/chromium.version")" <<'PYEOF'
 import hashlib, os, sys, urllib.request
@@ -162,9 +162,9 @@ def ok(sha, rel):
     return h.hexdigest() == sha
 missing = [(sha, rel, src) for sha, rel, src in entries if not ok(sha, rel)]
 if not missing:
-    print("    lite-restore íntegro (%d arquivos)." % len(entries))
+    print("    lite-restore intact (%d files)." % len(entries))
 else:
-    print("    baixando %d arquivos ..." % len(missing))
+    print("    downloading %d files ..." % len(missing))
     for sha, rel, src in missing:
         print("      %s" % rel)
         if src == "chromium":
@@ -178,14 +178,14 @@ else:
         with urllib.request.urlopen(req, timeout=180) as r, open(p, "wb") as f:
             f.write(r.read())
         if not ok(sha, rel):
-            sys.exit("sha mismatch após download: %s" % rel)
-    print("    lite-restore completo (%d arquivos)." % len(entries))
+            sys.exit("sha mismatch after download: %s" % rel)
+    print("    lite-restore complete (%d files)." % len(entries))
 PYEOF
-# node: versão exata exigida pelo tree (já baixado pelo build dev; idempotente).
+# node: the exact version the tree requires (already downloaded by the dev build; idempotent).
 _node_ver="$(grep -o 'NODE_VERSION="[^"]*"' "${srcdir}/third_party/node/update_node_binaries" | cut -d'"' -f2)"
 _node_bin="${srcdir}/third_party/node/linux/node-linux-x64/bin/node"
 if [ "$("$_node_bin" --version 2>/dev/null)" != "$_node_ver" ]; then
-  echo "    node ${_node_ver} de nodejs.org ..."
+  echo "    node ${_node_ver} from nodejs.org ..."
   _node_tmp="$(mktemp -d)"; trap 'rm -rf "$_node_tmp"' EXIT
   curl -sfL --max-time 120 -o "${_node_tmp}/SHASUMS256.txt" \
     "https://nodejs.org/dist/${_node_ver}/SHASUMS256.txt"
@@ -197,54 +197,55 @@ if [ "$("$_node_bin" --version 2>/dev/null)" != "$_node_ver" ]; then
   tar -xzf "${_node_tmp}/${_node_tgz}" --strip-components=2 -C "$(dirname "$_node_bin")" \
     "node-${_node_ver}-linux-x64/bin/node"
   rm -rf "$_node_tmp"; trap - EXIT
-  [ "$("$_node_bin" --version)" = "$_node_ver" ] || { echo "node pós-download divergente" >&2; exit 1; }
+  [ "$("$_node_bin" --version)" = "$_node_ver" ] || { echo "node mismatch after download" >&2; exit 1; }
 fi
 echo "    node: $($_node_bin --version)"
 if [ ! -f "${srcdir}/third_party/js_code_coverage/node_modules/argparse/argparse.js" ]; then
   command -v npm >/dev/null || sudo apt-get install -y npm
-  echo "    npm install em third_party/js_code_coverage ..."
+  echo "    npm install in third_party/js_code_coverage ..."
   (cd "${srcdir}/third_party/js_code_coverage" && npm install --no-bin-links --no-fund --ignore-scripts --omit=dev)
 fi
-# Host tools python3/go/java: o build dev já linkou os do nix em
-# third_party/{cpython3,dawn/tools/golang,jdk}; /nix monta no container e são
-# só ferramentas de build (nada deles linka no binário final). Não mexer.
+# Host tools python3/go/java: the dev build already linked the nix ones into
+# third_party/{cpython3,dawn/tools/golang,jdk}; /nix is mounted in the container
+# and these are build tools only (nothing from them links into the final binary).
+# Do not touch.
 
 echo "==> [5/7] sysroot bullseye amd64 + libseat + libinput"
 python3 "${srcdir}/build/linux/sysroot_scripts/install-sysroot.py" --arch=amd64
 SYSROOT_DIR="${srcdir}/build/linux/debian_bullseye_amd64-sysroot"
-[ -d "$SYSROOT_DIR" ] || { echo "sysroot ausente após install-sysroot.py" >&2; exit 1; }
+[ -d "$SYSROOT_DIR" ] || { echo "sysroot missing after install-sysroot.py" >&2; exit 1; }
 if [ ! -f "${SYSROOT_DIR}/usr/include/libseat.h" ]; then
-  echo "    injetando libseat do Ubuntu no sysroot ..."
+  echo "    injecting the Ubuntu libseat into the sysroot ..."
   seat_tmp="$(mktemp -d)"; trap 'rm -rf "$seat_tmp"' EXIT
   (cd "$seat_tmp" && apt-get download libseat1 libseat-dev) || exit 1
   for deb in "$seat_tmp"/libseat*.deb; do dpkg-deb -x "$deb" "$SYSROOT_DIR"; done
   rm -rf "$seat_tmp"; trap - EXIT
 fi
-[ -f "${SYSROOT_DIR}/usr/include/libseat.h" ] || { echo "libseat.h segue ausente" >&2; exit 1; }
-# Convenção deste sysroot: .pc centralizados em usr/lib/pkgconfig (é onde o
-# pkg-config.py procura com system_libdir=lib).
+[ -f "${SYSROOT_DIR}/usr/include/libseat.h" ] || { echo "libseat.h is still missing" >&2; exit 1; }
+# Convention for this sysroot: .pc files centralized in usr/lib/pkgconfig (where
+# pkg-config.py looks with system_libdir=lib).
 cp "${SYSROOT_DIR}/usr/lib/x86_64-linux-gnu/pkgconfig/libseat.pc" \
    "${SYSROOT_DIR}/usr/lib/pkgconfig/libseat.pc"
 ls "${SYSROOT_DIR}"/usr/lib/x86_64-linux-gnu/libseat.so* \
    "${SYSROOT_DIR}"/usr/lib/pkgconfig/libseat.pc
-# libinput (use_libinput=true): o sysroot bullseye já traz libinput.h,
-# libinput.so.10 e libinput.pc centralizado; só garante a convenção acima
-# num sysroot refeito do zero (cópia idempotente, como o libseat).
+# libinput (use_libinput=true): the bullseye sysroot already ships libinput.h,
+# libinput.so.10 and a centralized libinput.pc. This only enforces the convention
+# above in a sysroot rebuilt from scratch (idempotent copy, like libseat).
 if [ ! -f "${SYSROOT_DIR}/usr/lib/pkgconfig/libinput.pc" ] && \
    [ -f "${SYSROOT_DIR}/usr/lib/x86_64-linux-gnu/pkgconfig/libinput.pc" ]; then
   cp "${SYSROOT_DIR}/usr/lib/x86_64-linux-gnu/pkgconfig/libinput.pc" \
      "${SYSROOT_DIR}/usr/lib/pkgconfig/libinput.pc"
 fi
 [ -f "${SYSROOT_DIR}/usr/include/libinput.h" ] \
-  || { echo "libinput.h ausente no sysroot" >&2; exit 1; }
+  || { echo "libinput.h missing from the sysroot" >&2; exit 1; }
 [ -f "${SYSROOT_DIR}/usr/lib/pkgconfig/libinput.pc" ] \
-  || { echo "libinput.pc ausente no sysroot" >&2; exit 1; }
+  || { echo "libinput.pc missing from the sysroot" >&2; exit 1; }
 ls "${SYSROOT_DIR}"/usr/lib/x86_64-linux-gnu/libinput.so* \
    "${SYSROOT_DIR}"/usr/lib/pkgconfig/libinput.pc
 if [ ! -f "${SYSROOT_DIR}/usr/lib/x86_64-linux-gnu/libffi_pic.a" ]; then
-  echo "    AVISO: libffi_pic.a ausente no sysroot (link dirá)."
+  echo "    WARNING: libffi_pic.a missing from the sysroot (the link will tell)."
 fi
-echo "    libc do sysroot: $(ls "${SYSROOT_DIR}"/usr/lib/x86_64-linux-gnu/libc.so* 2>/dev/null | head -1)"
+echo "    sysroot libc: $(ls "${SYSROOT_DIR}"/usr/lib/x86_64-linux-gnu/libc.so* 2>/dev/null | head -1)"
 
 echo "==> [6/7] args.gn"
 mkdir -p "$outdir"
@@ -252,14 +253,14 @@ cp "${REPO_ROOT}/build/args.release.gn" "${outdir}/args.gn"
 echo "$srcdir" > "${outdir}/cros-src.txt"
 cat "${outdir}/args.gn"
 
-echo "==> preflight: hello-world com clang bundled + sysroot"
+echo "==> preflight: hello-world with bundled clang + sysroot"
 CLANG_BIN="${srcdir}/third_party/llvm-build/Release+Asserts/bin/clang"
 probe="$(mktemp -d "${outdir}/probe.XXXXXX")"
 trap 'rm -rf "$probe"' EXIT
 printf '#include <stdio.h>\nint main(void){puts("probe-ok");return 0;}\n' > "${probe}/hello.c"
 "$CLANG_BIN" -fuse-ld=lld --sysroot="$SYSROOT_DIR" "${probe}/hello.c" -o "${probe}/hello"
 readelf -l "${probe}/hello" | grep -i "interpreter" || true
-[ "$("${probe}/hello")" = "probe-ok" ] || { echo "preflight FALHOU" >&2; exit 1; }
+[ "$("${probe}/hello")" = "probe-ok" ] || { echo "preflight FAILED" >&2; exit 1; }
 echo "    preflight OK."
 trap - EXIT
 rm -rf "$probe"
@@ -271,7 +272,7 @@ NINJA_BIN="${srcdir}/third_party/ninja/ninja"
 [ -x "$NINJA_BIN" ] || NINJA_BIN="ninja"
 (cd "$srcdir" && "$GN_BIN" gen "$outdir")
 if [ "$gen_only" -eq 1 ]; then
-  echo "gen-only: ${outdir}/args.gn pronto."
+  echo "gen-only: ${outdir}/args.gn ready."
   exit 0
 fi
 

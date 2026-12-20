@@ -1,9 +1,9 @@
-Cros — aviso de atribuição ao AuraDE
+Cros: attribution notice for AuraDE
 
-Baseado no AuraDE (https://github.com/Cam396/aurade), de Cam396.
+Based on AuraDE (https://github.com/Cam396/aurade), by Cam396.
 
-Partes deste repositório derivam do AuraDE (licença BSD-3-Clause).
-Abaixo, o texto original de Labs/aurade/LICENSE, reproduzido na íntegra:
+Parts of this repository derive from AuraDE (BSD-3-Clause license).
+The original text of Labs/aurade/LICENSE is reproduced in full below:
 
 BSD 3-Clause License
 
@@ -39,13 +39,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 neo-lacros
 ----------
 
-Os patches em `patches/neolacros/` (15, cópia verbatim) e os derivados
-`patches/cros/0004-ash-standalone-gn-and-flags.patch` e
-`patches/cros/0010-ash-m160-compile-fixes.patch` (neutralizados: sem bits
-específicos de distro) vêm de `Labs/neo-lacros/aur-chromium-ash-de/patches`,
-de Shadichy (<shadichy@blisslabs.org>).
+The patches in `patches/neolacros/` (15, verbatim copies) and the derived
+`patches/cros/0004-ash-standalone-gn-and-flags.patch` and
+`patches/cros/0010-ash-m160-compile-fixes.patch` (neutralized: no
+distro-specific bits) come from `Labs/neo-lacros/aur-chromium-ash-de/patches`,
+by Shadichy (<shadichy@blisslabs.org>).
 
-Licença declarada nos PKGBUILDs do neo-lacros: BSD-3-Clause (decisão do
-autor nº 5: vale a licença declarada pelo autor, sem bloqueio). Texto de
-licença do pacote de origem em
+The neo-lacros PKGBUILDs declare the license as BSD-3-Clause (author decision
+no. 5: the license the author declares applies, with no block). The license
+text of the source package is at
 `Labs/neo-lacros/aur-chromium-ash-de/LICENSE`.

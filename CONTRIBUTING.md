@@ -38,10 +38,10 @@ build tree and typically finishes in minutes.
 
 `patches/SERIES` lists patches in apply order, grouped by origin lane:
 
-- `neolacros/` — patches from the neo-lacros series (BSD-3).
-- `aurade/` — patches from the AuraDE series
+- `neolacros/`: patches from the neo-lacros series (BSD-3).
+- `aurade/`: patches from the AuraDE series
   (https://github.com/Cam396/aurade, BSD-3).
-- `cros/` — Cros-original patches. Numbering continues per lane; never
+- `cros/`: Cros-original patches. Numbering continues per lane; never
   renumber an existing patch, append new ones.
 
 Rules: one fix per patch file, commit message `patch: <summary>`; verify with
@@ -57,7 +57,7 @@ origin headers, and `check-attribution.sh` must pass.
 
 ## Tests
 
-- `./build/smoke.sh <destdir>` — version, sandbox, licenses, brand gate.
+- `./build/smoke.sh <destdir>`: version, sandbox, licenses, brand gate.
 - Incremental rebuild + smoke in the build box for behavior changes.
 - Nested session smoke (`cros-nested` from cros-session) for session-facing
   changes; see cros-docs install guides for the proven nested env
@@ -111,7 +111,7 @@ Cros keeps upstream attribution visible and product naming clean:
   logind/elogind, NetworkManager, PipeWire, PAM `include login`). Distro
   specifics only when unavoidable, documented in cros-docs.
 - Session/container tests must use a private runtime dir
-  (`cros-nested` default) with their own PipeWire — never touch the host
+  (`cros-nested` default) with their own PipeWire. Never touch the host
   `/run/user/1000` audio stack.
 - Never commit secrets, tokens, passwords, private IPs, personal hostnames,
   or personal home paths.
