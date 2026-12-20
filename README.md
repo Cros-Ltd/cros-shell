@@ -1,11 +1,21 @@
 # cros-shell
 
-O Ash oficial do Chromium como desktop Cros: pin do Chromium, série de
-patches em faixas por origem (ver `patches/TRIAGE.md` e `patches/SERIES`) e scripts de build para os
-sabores `glibc` e `musl`.
+Cros is a Linux desktop for any PC: the Ash shell from Chromium, ported to
+run as a regular Wayland session on a real Linux distro (DRM/libseat, no
+host compositor). This repo holds the pinned Chromium version, the patch
+series grouped by origin lane (see CONTRIBUTING.md), and the release
+build scripts.
 
-Documentação geral: repositório `cros-docs` (`../cros-docs`).
+**Status: alpha.** The pin is frozen at Chromium `160.0.8177.0` with no
+automatic upstream security fixes; see the
+[roadmap](https://github.com/Cros-Ltd/cros-docs/blob/main/ROADMAP.md) for
+what works and what is missing.
 
-> Aviso: o MVP congela o Chromium no pin de origem
-> (`Labs/neo-lacros/aur-chromium-ash-de/PKGBUILD`, `160.0.8177.0`),
-> sem fixes de segurança automáticos do upstream.
+- Install: [cros-docs install guides](https://github.com/Cros-Ltd/cros-docs/blob/main/install/sistema-minimo.md)
+- Build and contribute: [CONTRIBUTING.md](CONTRIBUTING.md) ·
+  [build process](https://github.com/Cros-Ltd/cros-docs/blob/main/build-process.md)
+- Issues: [bug reports](https://github.com/Cros-Ltd/cros-shell/issues/new?template=bug_report.yml) ·
+  [hardware reports](https://github.com/Cros-Ltd/cros-shell/issues/new?template=hardware_report.yml)
+
+Based in part on AuraDE (https://github.com/Cam396/aurade) and on the
+neo-lacros series by Shadichy, both BSD-3-Clause; see `NOTICE`.

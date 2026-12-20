@@ -2,3 +2,5 @@
 patches/SERIES*
 patches/cros/0035-files-rename-undo-toast-strings.patch
 patches/cros/0037-xdg-shelf-window-matching.patch
+# CONTRIBUTING lista as faixas da série pelos nomes de origem (mandados pelo plano).
+CONTRIBUTING.md
